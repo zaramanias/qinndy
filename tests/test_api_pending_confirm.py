@@ -129,3 +129,48 @@ class ApiPendingConfirmTests(unittest.TestCase):
                 response = self.post()
                 self.assertEqual(response.status_code, 500)
                 self.assertEqual(response.json(), {'detail': 'Receipt confirmation failed'})
+
+    def add_synthetic_item_source(self):
+        lines = ['SYNTHETIC MARKET', 'Cant Articulo Importe EUROS',
+                 '2 ARROZ SINTETICO 12,50', 'TOTAL 12,50']
+        row = db.get_api_pending_receipt(1, 'opaque')
+        analysis = json.loads(row['analysis_json'])
+        analysis['item_source'] = {'source': 'receipt-ocr-v1', 'lines': lines,
+                                   'raw_ocr': '\n'.join(lines)}
+        with closing(db.get_connection()) as conn, conn:
+            conn.execute('UPDATE api_pending_receipts SET analysis_json=? WHERE id=?',
+                         (json.dumps(analysis), 'opaque'))
+        return analysis['item_source']
+
+    def test_items_disabled_preserves_ocr_confirmation(self):
+        self.add_synthetic_item_source()
+        with patch.dict('os.environ', {'QINNDY_ASSISTANT_ITEMS_ENABLED': '0'}), \
+             patch('assistant_foundation.migrations.ready', side_effect=AssertionError('disabled needs no schema')), \
+             patch('assistant_foundation.writer.save') as writer:
+            response = self.post()
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(self.post().json(), response.json())
+            writer.assert_not_called()
+        self.assertEqual(len(db.get_user_expenses(1)), 1)
+
+    def test_manual_expense_unaffected_by_unready_items(self):
+        with patch.dict('os.environ', {'QINNDY_ASSISTANT_ITEMS_ENABLED': '1'}), \
+             patch('assistant_foundation.migrations.ready', side_effect=AssertionError('manual needs no schema')):
+            response = self.client.post('/expenses', headers=self.headers, json=self.body)
+            self.assertEqual(response.status_code, 201)
+        self.assertEqual(len(db.get_user_expenses(1)), 1)
+
+    def test_receipt_without_item_source_unaffected(self):
+        with patch.dict('os.environ', {'QINNDY_ASSISTANT_ITEMS_ENABLED': '1'}), \
+             patch('assistant_foundation.migrations.ready', side_effect=AssertionError('no item evidence')):
+            self.assertEqual(self.post().status_code, 200)
+
+    def test_items_unavailable_error_payload_is_safe(self):
+        error = db.ReceiptItemsUnavailableError('PRIVATE_SCHEMA_LEDGER_PATH')
+        with patch('api_receipt_lifecycle.confirm_api_pending_receipt', side_effect=error):
+            for _ in range(2):
+                response = self.post()
+                self.assertEqual(response.status_code, 503)
+                self.assertEqual(response.json(), {'detail': 'Receipt confirmation temporarily unavailable. Please retry.'})
+                self.assertEqual(response.headers['Retry-After'], '60')
+                self.assertNotIn('PRIVATE_SCHEMA_LEDGER_PATH', response.text)
