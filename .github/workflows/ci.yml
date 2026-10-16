@@ -36,7 +36,7 @@ jobs:
           python -m pip install \
             -r deployment/linux/requirements-runtime.txt \
             -r deployment/linux/requirements.txt \
-            pytest==9.1.1 streamlit==1.63.0 pillow==12.3.0
+            pytest==9.1.1 streamlit==1.63.0 pillow==12.3.0 openpyxl==3.1.5
           python -m pip check
       - name: Run ordinary Python tests
         env:
