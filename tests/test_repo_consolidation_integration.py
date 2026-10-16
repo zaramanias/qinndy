@@ -70,6 +70,31 @@ def test_mobile_confirm_items_assistant_and_duplicate(tmp_path, monkeypatch, sch
         receipt = prepared['analysis']['receipt']
         assert receipt['total'] == 3
         confirm = '/receipts/pending/' + pid + '/confirm'
+        if schema != 'ready':
+            with db.get_connection() as conn:
+                before_schema = migrations.inventory(conn)
+            # Failed attempts neither migrate nor strand the confirmation claim.
+            with monkeypatch.context() as blocked:
+                blocked.setattr(migrations, 'migrate', forbidden)
+                for _ in range(2):
+                    failed = client.post(confirm, headers=headers, json=receipt)
+                    assert failed.status_code == 503
+                    assert failed.json() == {'detail': 'Receipt confirmation temporarily unavailable. Please retry.'}
+                    assert failed.headers['Retry-After'] == '60'
+                    assert db.get_api_pending_receipt(1, pid)['state'] == 'pending'
+                    assert client.get('/receipts/pending/' + pid, headers=headers).status_code == 200
+                    with db.get_connection() as conn:
+                        assert conn.execute('SELECT count(*) FROM expenses').fetchone()[0] == 0
+                        assert conn.execute('SELECT count(*) FROM expense_feedback').fetchone()[0] == 0
+                        assert migrations.inventory(conn) == before_schema
+                        assert not migrations.ready(conn)
+            # Explicit repair of this disposable test DB only, never runtime migration.
+            with db.get_connection() as conn:
+                if schema == 'unmigrated':
+                    migrations.migrate(conn)
+                else:
+                    conn.execute('UPDATE assistant_schema_migrations SET checksum=?', (migrations.checksum(),))
+                assert migrations.ready(conn)
         first = client.post(confirm, headers=headers, json=receipt)
         assert first.status_code == 200 and first.json()['status'] == 'ok'
         assert client.post(confirm, headers=headers, json=receipt).json() == first.json()
@@ -83,16 +108,9 @@ def test_mobile_confirm_items_assistant_and_duplicate(tmp_path, monkeypatch, sch
         before_duplicate = counts()
         assert before_duplicate['expenses'] == 1
         for table in tables[1:]:
-            assert before_duplicate[table] == (1 if schema == 'ready' else
-                                              None if schema == 'unmigrated' else 0)
+            assert before_duplicate[table] == 1
         assert prepare().status_code == 409
         assert counts() == before_duplicate
-        if schema != 'ready':
-            # Current production behavior: flags=1, receipt confirm succeeds,
-            # but no Assistant evidence is persisted when readiness is false.
-            with db.get_connection() as conn:
-                assert not migrations.ready(conn) and not writer.enabled(conn)
-            return
         def ask(message):
             response = client.post('/assistant/expenses', headers=headers, json={'message': message})
             assert response.status_code == 200, response.text

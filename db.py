@@ -664,6 +664,10 @@ class ExactReceiptDuplicateError(Exception):
         super().__init__(reason)
 
 
+class ReceiptItemsUnavailableError(Exception):
+    """OCR receipt persistence is temporarily unavailable; no expense was inserted."""
+
+
 def add_expense(user_id: int, date: str, company: str, category: str, amount: float, filename: str, file_hash=None, *, feedback=None, item_source=None, confirm_duplicate=None, receipt_identity=None):
     values = expense_values({"Дата": date, "Организация": company, "Категория": category,
                              "Сумма (€)": amount, "Файл": filename})
@@ -687,6 +691,12 @@ def add_expense(user_id: int, date: str, company: str, category: str, amount: fl
                 raise ExactReceiptDuplicateError(reason)
             if kind == 'possible' and not confirm_duplicate:
                 raise DuplicatePurchaseCandidateError(reason)
+        # Check under the write lock, after duplicate checks but before any
+        # expense/feedback insert. Never silently discard opted-in OCR evidence.
+        if item_source is not None and os.environ.get('QINNDY_ASSISTANT_ITEMS_ENABLED') == '1':
+            from assistant_foundation.migrations import ready
+            if not ready(conn):
+                raise ReceiptItemsUnavailableError()
         cursor = conn.execute("INSERT INTO expenses (date, company, category, amount, filename, user_id, file_hash) VALUES (?, ?, ?, ?, ?, ?, ?)", (*values, user_id, file_hash))
         expense_id = cursor.lastrowid
         if receipt_identity is not None:

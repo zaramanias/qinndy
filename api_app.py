@@ -283,6 +283,7 @@ def cancel_pending_receipt(pending_id: str, user_id: int = Depends(get_current_u
 def confirm_pending_receipt(pending_id: str, request: ConfirmReceiptRequest,
                             user_id: int = Depends(get_current_user_id)):
     import api_receipt_lifecycle as lifecycle
+    from db import ReceiptItemsUnavailableError
     from receipt_models import ReceiptResult
 
     try:
@@ -300,6 +301,9 @@ def confirm_pending_receipt(pending_id: str, request: ConfirmReceiptRequest,
         raise HTTPException(409, detail="Pending receipt confirmation in progress") from None
     except lifecycle.InvalidReceiptConfirmationError:
         raise HTTPException(422, detail="Invalid receipt fields") from None
+    except ReceiptItemsUnavailableError:
+        raise HTTPException(503, detail="Receipt confirmation temporarily unavailable. Please retry.",
+                            headers={"Retry-After": "60"}) from None
     except Exception:
         raise HTTPException(500, detail="Receipt confirmation failed") from None
 

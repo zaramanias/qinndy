@@ -120,3 +120,41 @@ def test_optional_geometry_reaches_extractor_without_changing_raw(migrated):
     assert seen==[geometry]
     with db.get_connection() as conn:
         assert json.loads(conn.execute('SELECT source_json FROM assistant_receipt_sources').fetchone()[0])==source
+
+
+def test_unready_guard_precedes_insert_and_keeps_duplicate_precedence(migrated):
+    from assistant_foundation import migrations
+    with db.get_connection() as conn:
+        conn.execute("UPDATE assistant_schema_migrations SET checksum='synthetic-invalid'")
+    statements = []
+    connect = db.get_connection
+    def traced_connection():
+        conn = connect()
+        conn.set_trace_callback(statements.append)
+        return conn
+    with patch.object(db, 'get_connection', side_effect=traced_connection), \
+         patch.object(migrations, 'migrate', side_effect=AssertionError('no automatic migration')):
+        for _ in range(2):
+            with pytest.raises(db.ReceiptItemsUnavailableError):
+                db.add_expense(1, '2030-02-04', 'SYNTHETIC MARKET', 'groceries', 3,
+                               'synthetic.jpg', item_source=SOURCE)
+    assert not any(sql.lstrip().upper().startswith('INSERT INTO EXPENSES ') for sql in statements)
+    with db.get_connection() as conn:
+        for table in ('expenses', 'expense_feedback', 'assistant_receipt_sources',
+                      'assistant_parse_runs', 'assistant_receipt_items'):
+            assert conn.execute('SELECT COUNT(*) FROM ' + table).fetchone()[0] == 0
+    # Existing same-file/possible-duplicate outcomes still precede readiness.
+    db.add_expense(1, '2030-02-04', 'SYNTHETIC MARKET', 'groceries', 3,
+                   'existing.jpg', file_hash='synthetic-hash')
+    with pytest.raises(db.ExactReceiptDuplicateError):
+        db.add_expense(1, '2030-02-04', 'SYNTHETIC MARKET', 'groceries', 3,
+                       'existing.jpg', file_hash='synthetic-hash',
+                       item_source=SOURCE, confirm_duplicate=False)
+    with pytest.raises(db.DuplicatePurchaseCandidateError):
+        db.add_expense(1, '2030-02-04', 'SYNTHETIC MARKET', 'groceries', 3,
+                       'different.jpg', item_source=SOURCE, confirm_duplicate=False)
+    with pytest.raises(db.ReceiptItemsUnavailableError):
+        db.add_expense(1, '2030-02-04', 'SYNTHETIC MARKET', 'groceries', 3,
+                       'different.jpg', item_source=SOURCE, confirm_duplicate=True)
+    with db.get_connection() as conn:
+        assert conn.execute('SELECT COUNT(*) FROM expenses').fetchone()[0] == 1
