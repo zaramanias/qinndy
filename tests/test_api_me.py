@@ -30,7 +30,9 @@ class ApiMeTests(unittest.TestCase):
     def test_valid_user_and_safe_fields(self):
         response = self.client.get('/auth/me', headers={'Authorization': 'Bearer ' + self.token})
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json(), {'id': 1, 'email': 'alice@example.com', 'name': 'Alice'})
+        self.assertEqual(response.json(), {'id': 1, 'email': 'alice@example.com', 'name': 'Alice',
+                                           'primary_currency': None, 'currency_selection_required': True,
+                                           'currency_change_allowed': True})
         for secret in ('secret-hash', 'password_hash', 'access_token', self.token, 'legacy-Alice'):
             self.assertNotIn(secret, response.text)
         self.assertIsNone(db.get_user_by_id(999))
