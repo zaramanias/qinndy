@@ -17,7 +17,7 @@ from .product_tools import StrictModel
 from .service import alias_key
 from .intent_provider import ProviderFailure
 from .expense_periods import map_period, PeriodError, MONTHS
-from .expense_language import simple_selection, resolve_merchant, MerchantAmbiguity
+from .expense_language import simple_selection, resolve_merchant, MerchantAmbiguity, requests_measurement
 from .evidence_reader import EvidenceReadError
 from .currency_policy import denomination
 from .item_assistant import select_items, calculate_items, render_items
@@ -340,6 +340,13 @@ class ExpenseAssistant:
             return finish('INVALID_INPUT')
         if re.search(r'\bSQL\b|user_id|db_path|tool_call|ignore.{0,30}instructions|игнориру\w*\s+инструкц',text,re.I):
             return finish('UNSUPPORTED','Такой запрос пока не поддерживается.')
+        if requests_measurement(text):
+            # This DTO aggregates purchase_quantity, not requested total volume/
+            # weight. Do not let interpretation or relevance substitute pcs.
+            return finish('CLARIFICATION_REQUIRED',
+                          'Пока не могу надёжно посчитать объём или массу покупок. '
+                          'Могу показать подтверждённое количество по позициям чеков.',
+                          warnings=['REQUESTED_MEASUREMENT_UNSUPPORTED'])
         try:
             instructions=INSTRUCTIONS+'\nBackend reference date: '+self.today.isoformat()+'. Timezone Europe/Madrid.\nCanonical categories: '+json.dumps(CANONICAL_CATEGORIES)+'\nTool whitelist schemas (date_to exclusive): '+json.dumps(SCHEMAS)
             payload=simple_selection(text)
