@@ -1,0 +1,4 @@
+# Optional Linux CPU environment, Python 3.11 recommended. Never required by Apple.
+paddlepaddle==3.2.0
+paddleocr==3.3.2
+paddlex[ocr-core]==3.3.0

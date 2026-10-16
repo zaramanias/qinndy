@@ -1,0 +1,203 @@
+/* Общий фон всех страниц приложения. */
+[data-testid="stAppViewContainer"] {
+    min-height: 100vh;
+    min-height: 100dvh;
+    background:
+        radial-gradient(circle at 15% 15%, rgba(99, 102, 241, 0.12), transparent 45%),
+        radial-gradient(circle at 85% 25%, rgba(56, 189, 248, 0.12), transparent 45%),
+        radial-gradient(circle at 50% 95%, rgba(129, 140, 248, 0.10), transparent 50%),
+        linear-gradient(160deg, #eef2f7 0%, #e2e8f0 100%);
+    background-attachment: fixed;
+    background-size: cover;
+}
+
+[data-testid="stApp"] [data-testid="stHeader"],
+[data-testid="stAppViewContainer"] [data-testid="stMain"],
+.st-key-auth_screen {
+    background: transparent !important;
+}
+
+/* Общий стиль основных действий; компактные иконки внутри виджетов не затрагиваем. */
+[data-testid="stAppViewContainer"] :is(div[data-testid="stButton"], div[data-testid="stDownloadButton"], div[data-testid="stFormSubmitButton"]) button,
+[data-testid="stAppViewContainer"] [data-testid="stFileUploaderDropzone"] button {
+    box-sizing: border-box !important;
+    height: 40px !important;
+    min-height: 40px !important;
+    border-radius: 999px !important;
+    border: none !important;
+    padding: 0 16px !important;
+    background: linear-gradient(135deg, #1e293b, #0f172a) !important;
+    color: #ffffff !important;
+    font-size: 0.85rem !important;
+    font-weight: 600 !important;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    box-shadow: 0 8px 20px rgba(15, 23, 42, 0.25) !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    transition: background 0.2s ease, box-shadow 0.2s ease;
+}
+
+[data-testid="stAppViewContainer"] :is(div[data-testid="stButton"], div[data-testid="stDownloadButton"], div[data-testid="stFormSubmitButton"]) button:hover,
+[data-testid="stAppViewContainer"] [data-testid="stFileUploaderDropzone"] button:hover {
+    background: linear-gradient(135deg, #0f172a, #020617) !important;
+    color: #ffffff !important;
+    box-shadow: 0 10px 26px rgba(15, 23, 42, 0.32) !important;
+}
+
+[data-testid="stAppViewContainer"] button:focus-visible {
+    outline: 2px solid #64748b !important;
+    outline-offset: 3px;
+}
+
+[data-testid="stAppViewContainer"] button:disabled {
+    opacity: 0.5;
+    box-shadow: none !important;
+}
+
+/* Карточки рабочей страницы сохраняют широкую компоновку таблиц. */
+[data-testid="stAppViewContainer"]:not(:has(.st-key-auth_screen)) :is([data-testid="stMetric"], [data-testid="stForm"], [data-testid="stFileUploaderDropzone"], [role="tabpanel"]) {
+    background: rgba(255, 255, 255, 0.55) !important;
+    border: 1px solid rgba(255, 255, 255, 0.6) !important;
+    border-radius: 22px !important;
+    padding: 1.5rem !important;
+    backdrop-filter: blur(18px) saturate(180%);
+    -webkit-backdrop-filter: blur(18px) saturate(180%);
+    box-shadow: 0 10px 30px rgba(30, 41, 59, 0.10);
+    color: var(--expense-text, #1e293b);
+}
+
+[data-testid="stAppViewContainer"]:not(:has(.st-key-auth_screen)) :is(h2, h3, [data-testid="stMetricLabel"], [data-testid="stMetricValue"]) {
+    color: var(--expense-text, #1e293b) !important;
+}
+
+[data-testid="stTabs"] [role="tablist"] {
+    gap: 8px !important;
+    border-bottom: none !important;
+    padding: 6px 4px;
+}
+
+[data-testid="stTabs"] [role="tab"] {
+    height: 40px;
+    padding: 0 18px !important;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.55);
+    color: #475569 !important;
+}
+
+[data-testid="stTabs"] [role="tab"][aria-selected="true"] {
+    background: linear-gradient(135deg, #1e293b, #0f172a);
+    color: #ffffff !important;
+}
+
+[data-testid="stTabs"] [data-baseweb="tab-highlight"] {
+    display: none;
+}
+
+@media (max-width: 768px) {
+    [data-testid="stAppViewContainer"]:not(:has(.st-key-auth_screen)) :is([role="tabpanel"], [data-testid="stForm"], [data-testid="stMetric"], [data-testid="stFileUploaderDropzone"]) {
+        padding: 1rem !important;
+        border-radius: 18px !important;
+    }
+}
+
+/* Рабочая страница: радиус 10px вместо полукруга 20px при высоте 40px. */
+[data-testid="stAppViewContainer"]:not(:has(.st-key-auth_screen)) :is(div[data-testid="stButton"], div[data-testid="stDownloadButton"], div[data-testid="stFormSubmitButton"]) button,
+[data-testid="stAppViewContainer"]:not(:has(.st-key-auth_screen)) [data-testid="stFileUploaderDropzone"] button,
+[data-testid="stAppViewContainer"]:not(:has(.st-key-auth_screen)) [data-testid="stTabs"] [role="tab"] {
+    border-radius: 10px !important;
+}
+
+/* Выход — текстовая кнопка у правого края шапки. */
+[data-testid="stAppViewContainer"] .st-key-logout_btn div[data-testid="stButton"] button,
+[data-testid="stAppViewContainer"] .st-key-logout_btn div[data-testid="stButton"] button:hover {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    color: #475569 !important;
+    justify-content: flex-end !important;
+    text-align: right !important;
+    text-transform: none;
+    letter-spacing: normal;
+}
+
+[data-testid="stAppViewContainer"] .st-key-logout_btn button:hover p {
+    text-decoration: underline;
+}
+
+/* Одинаковый зазор между разделителем и вкладками/карточкой. */
+[data-testid="stTabs"] {
+    --tab-divider-gap: 6px;
+}
+
+[data-testid="stTabs"] [role="tablist"] {
+    padding-bottom: var(--tab-divider-gap) !important;
+}
+
+[data-testid="stTabs"] [role="tabpanel"] {
+    margin-top: var(--tab-divider-gap) !important;
+}
+
+[data-testid="stAppViewContainer"] .st-key-logout_btn button [data-testid="stMarkdownContainer"],
+[data-testid="stAppViewContainer"] .st-key-logout_btn button p {
+    justify-content: flex-end !important;
+    text-align: right !important;
+}
+
+/* Публикация выполняется на собственном сервере. */
+[data-testid="stAppDeployButton"] {
+    display: none !important;
+}
+
+/* Скрываем служебное меню Streamlit с тремя точками. */
+#MainMenu {
+    display: none !important;
+}
+
+/* Центрированный текстовый элемент подвала. */
+.st-key-cookie_footer { margin-top: 24px; }
+[data-testid="stAppViewContainer"] .st-key-cookie_footer :is(.st-key-cookie_settings, .st-key-privacy_policy) div[data-testid="stButton"] button,
+[data-testid="stAppViewContainer"] .st-key-cookie_footer :is(.st-key-cookie_settings, .st-key-privacy_policy) div[data-testid="stButton"] button:hover {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    color: #475569 !important;
+    text-transform: none !important;
+    letter-spacing: normal !important;
+    justify-content: center !important;
+    text-align: center !important;
+}
+[data-testid="stAppViewContainer"] .st-key-cookie_footer :is(.st-key-cookie_settings, .st-key-privacy_policy) div[data-testid="stButton"] button p {
+    text-align: center !important;
+}
+[data-testid="stAppViewContainer"] .st-key-cookie_footer :is(.st-key-cookie_settings, .st-key-privacy_policy) div[data-testid="stButton"] button:hover p {
+    text-decoration: underline;
+}
+
+/* Компактные действия в панели cookie; не наследуют размеры основных кнопок. */
+[data-testid="stAppViewContainer"] .st-key-cookie_banner .st-key-cookie_actions div[data-testid="stButton"] button {
+    height: 36px !important;
+    min-height: 36px !important;
+    padding: 0 18px !important;
+    border-radius: 999px !important;
+    font-size: 13px !important;
+    text-transform: none !important;
+    letter-spacing: normal !important;
+    box-shadow: none !important;
+}
+[data-testid="stAppViewContainer"] .st-key-cookie_banner .st-key-cookie_actions button p {
+    font-size: 13px !important;
+    margin: 0 !important;
+    line-height: 1.2 !important;
+}
+[data-testid="stAppViewContainer"] .st-key-cookie_banner .st-key-cookie_actions .st-key-banner_cookie_policy div[data-testid="stButton"] button,
+[data-testid="stAppViewContainer"] .st-key-cookie_banner .st-key-cookie_actions .st-key-banner_cookie_policy div[data-testid="stButton"] button:hover {
+    background: transparent !important;
+    color: #475569 !important;
+    border: none !important;
+    text-decoration: underline !important;
+}
+.st-key-cookie_banner [data-testid="stVerticalBlock"] {gap: 8px;}

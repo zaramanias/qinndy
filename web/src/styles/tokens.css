@@ -1,0 +1,48 @@
+:root {
+  --color-primary: #3FAE68;
+  --color-background: #F7FAF7;
+  --page-background:
+    radial-gradient(ellipse 70% 38% at 85% 0%, rgba(181,237,103,0.13) 0%, transparent 70%),
+    radial-gradient(ellipse 55% 32% at 8% 4%, rgba(67,185,107,0.09) 0%, transparent 65%),
+    radial-gradient(ellipse 80% 45% at 50% 12%, rgba(236,248,233,0.75) 0%, transparent 80%),
+    linear-gradient(160deg, #F1F8F1 0%, #F7FAF7 40%, #F5FAF4 100%);
+  --color-surface: #FFFFFF;
+  --color-header-surface: rgba(255, 255, 255, 0.64);
+  --color-header-border: rgba(226, 238, 228, 0.7);
+  --color-text-primary: #1C2A21;
+  --color-text-secondary: #738078;
+
+  --radius-card: 22px;
+  --radius-home-hero: 24px;
+  --radius-home-summary: 16px;
+  --radius-control: 14px;
+
+  --space-1: 8px;
+  --space-2: 12px;
+  --space-3: 16px;
+  --space-4: 24px;
+  --space-5: 32px;
+
+  --content-max-width: 1024px;
+}
+
+:root {
+  --color-border: #E2EEE4;
+  --color-soft: #ECF8E9;
+  --color-danger: #F45D68;
+  --color-hero-start: #43B96B;
+  --color-hero-middle: #7DD96A;
+  --color-hero-end: #B5ED67;
+  --color-circle: #FFFFFF18;
+  --color-hero-action: #FFFFFF33;
+  --shadow-card: 0 2px 4px #1C2A2110, 0 0 0 1px #E2EEE455;
+  --shadow-menu: 0 16px 32px #1C2A2126;
+  --radius-pill: 999px;
+}
+
+:root {
+  /* Material 3 light seeded ColorScheme error (Flutter form theme). */
+  --color-auth-error: #BA1A1A;
+  --color-auth-error-background: color-mix(in srgb, var(--color-auth-error) 4%, var(--color-surface));
+  --color-auth-error-border: color-mix(in srgb, var(--color-auth-error) 22%, var(--color-surface));
+}

@@ -1,0 +1,46 @@
+{
+  "schema_version": "expense-assistant-v1",
+  "request_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "ok": true,
+  "status": "ANSWERED",
+  "answer": "Синтетические расходы отсутствуют.",
+  "tool": "spend_summary",
+  "tool_calls": 1,
+  "data": {
+    "period": {
+      "date_from": "2031-04-01",
+      "date_to_exclusive": "2031-05-01"
+    },
+    "filters": {
+      "merchant": null,
+      "category": null,
+      "merchant_match": "NFKC_casefold_whitespace_exact"
+    },
+    "totals": [],
+    "coverage": {
+      "matched_records": 2,
+      "expense_count": 2,
+      "money_included_records": 2,
+      "money_excluded_records": 0,
+      "count_excluded_records": 0,
+      "exclusions": [],
+      "receipt_reference_count": 2,
+      "complete_for_selected_record_scan": true,
+      "complete_history": false,
+      "item_completeness": "NOT_ASSESSED",
+      "eligibility_policy": "current_bound_expense_nonnegative_decimal_v1",
+      "limitations": [
+        "RECORDED_EXPENSES_ONLY",
+        "ITEM_COMPLETENESS_NOT_CLAIMED",
+        "UNKNOWN_CURRENCY_NOMINAL_ONLY; NOT_VERIFIED_MONETARY_TOTAL"
+      ]
+    },
+    "schema_version": "expense-calculations-v1"
+  },
+  "warnings": [
+    "RECORDED_EXPENSES_ONLY",
+    "ITEM_COMPLETENESS_NOT_CLAIMED",
+    "UNKNOWN_CURRENCY_NOMINAL_ONLY; NOT_VERIFIED_MONETARY_TOTAL"
+  ],
+  "reference_date": "2031-04-15"
+}

@@ -1,0 +1,11 @@
+fastapi
+uvicorn
+httpx  # Required by the API TestClient
+python-multipart
+cryptography  # Authenticated encryption for the durable email outbox
+
+# Shared application runtime (no Streamlit or native OCR dependency).
+bcrypt
+pandas
+python-dotenv
+certifi

@@ -1,0 +1,26 @@
+.env
+.env_old
+*.db
+*.db-wal
+*.db-shm
+__pycache__/
+.pytest_cache/
+storage/
+files/
+backups/
+.DS_Store
+*.log
+*.tmp
+*.swp
+.venv/
+venv/
+old/
+*.backup
+*.backup-*
+database.db.backup*
+
+# Local generated output outside Flutter's existing /mobile/build ignore.
+/mobile/android/build/
+# Documented local APK distribution copies; preserve locally, rebuild explicitly.
+/qinndy-test.apk
+/qinndy-test.apk.sha256

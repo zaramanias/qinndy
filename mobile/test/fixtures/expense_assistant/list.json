@@ -1,0 +1,149 @@
+{
+  "schema_version": "expense-assistant-v1",
+  "request_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "ok": true,
+  "status": "ANSWERED",
+  "answer": "Последние расходы за апрель 2031 года:\n2031-04-06 — SYNTHETIC CAFE: 3,75\n2031-04-05 — SYNTHETIC MARKET: 2,50 Валюта у этих записей не указана.",
+  "tool": "list_expenses",
+  "tool_calls": 1,
+  "data": {
+    "period": {
+      "date_from": "2031-04-01",
+      "date_to_exclusive": "2031-05-01"
+    },
+    "page": {
+      "rows": [
+        {
+          "expense_id": 702,
+          "date": {
+            "value": "2031-04-06",
+            "status": "APPLICATION_RECORD",
+            "stored_status": null,
+            "reason": "current_expense_record",
+            "unit": null
+          },
+          "merchant": {
+            "value": "SYNTHETIC CAFE",
+            "status": "APPLICATION_RECORD",
+            "stored_status": null,
+            "reason": "current_expense_record",
+            "unit": null
+          },
+          "category": {
+            "value": "restaurants",
+            "status": "APPLICATION_RECORD",
+            "stored_status": null,
+            "reason": "current_expense_record",
+            "unit": null
+          },
+          "amount": {
+            "value": "3.75",
+            "status": "APPLICATION_RECORD",
+            "stored_status": null,
+            "reason": "legacy_REAL_record_not_original_decimal",
+            "unit": null
+          },
+          "currency": {
+            "value": null,
+            "status": "UNKNOWN",
+            "stored_status": null,
+            "reason": "expense_currency_not_persisted",
+            "unit": null
+          },
+          "receipt_reference": true,
+          "provenance": {
+            "source_kind": "expense_record",
+            "integrity": "BOUND",
+            "parser_version": null,
+            "verification_version": null,
+            "parse_run_id": null,
+            "source_line_indexes": [],
+            "reason": "owner_scoped_current_record"
+          }
+        },
+        {
+          "expense_id": 701,
+          "date": {
+            "value": "2031-04-05",
+            "status": "APPLICATION_RECORD",
+            "stored_status": null,
+            "reason": "current_expense_record",
+            "unit": null
+          },
+          "merchant": {
+            "value": "SYNTHETIC MARKET",
+            "status": "APPLICATION_RECORD",
+            "stored_status": null,
+            "reason": "current_expense_record",
+            "unit": null
+          },
+          "category": {
+            "value": "groceries",
+            "status": "APPLICATION_RECORD",
+            "stored_status": null,
+            "reason": "current_expense_record",
+            "unit": null
+          },
+          "amount": {
+            "value": "2.5",
+            "status": "APPLICATION_RECORD",
+            "stored_status": null,
+            "reason": "legacy_REAL_record_not_original_decimal",
+            "unit": null
+          },
+          "currency": {
+            "value": null,
+            "status": "UNKNOWN",
+            "stored_status": null,
+            "reason": "expense_currency_not_persisted",
+            "unit": null
+          },
+          "receipt_reference": true,
+          "provenance": {
+            "source_kind": "expense_record",
+            "integrity": "BOUND",
+            "parser_version": null,
+            "verification_version": null,
+            "parse_run_id": null,
+            "source_line_indexes": [],
+            "reason": "owner_scoped_current_record"
+          }
+        }
+      ],
+      "limit": 10,
+      "offset": 0,
+      "has_more": false,
+      "next_offset": null,
+      "persistence": "AVAILABLE",
+      "extraction_coverage": "unknown",
+      "complete_history": false,
+      "schema_version": "evidence-read-v1",
+      "consistency": "snapshot within call; pages may shift after writes"
+    },
+    "coverage": {
+      "returned_records": 2,
+      "complete_history": false,
+      "item_completeness": "NOT_ASSESSED"
+    },
+    "denominations": [
+      {
+        "expense_id": 702,
+        "currency": null,
+        "currency_state": "UNKNOWN",
+        "currency_source": "unknown"
+      },
+      {
+        "expense_id": 701,
+        "currency": null,
+        "currency_state": "UNKNOWN",
+        "currency_source": "unknown"
+      }
+    ]
+  },
+  "warnings": [
+    "RECORDED_EXPENSES_ONLY",
+    "ITEM_COMPLETENESS_NOT_CLAIMED",
+    "UNKNOWN_CURRENCY_NOMINAL_ONLY"
+  ],
+  "reference_date": "2031-04-15"
+}

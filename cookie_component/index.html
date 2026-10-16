@@ -1,0 +1,35 @@
+<!doctype html><html><head><meta charset="utf-8"></head><body>
+<script>
+const notify = (type, extra = {}) => parent.postMessage({isStreamlitMessage:true, type, ...extra}, location.origin);
+let busy = false;
+addEventListener('message', async event => {
+  if (event.source !== parent || event.origin !== location.origin || event.data.type !== 'streamlit:render' || busy) return;
+  busy = true;
+  const args = event.data.args;
+  try {
+    const response = await fetch('/_docagent/session', {
+      method:'POST', credentials:'same-origin',
+      headers:{'Content-Type':'application/json', 'X-Docagent-Request':'1'},
+      body:JSON.stringify({action:args.action, ticket:args.ticket})
+    });
+    const result = await response.json();
+    let ok = response.ok && result.ok === true;
+    if (ok && ['consent', 'reject'].includes(args.action)) {
+      // HttpOnly cookies cannot be read in JS. Confirm that the browser sends
+      // the saved preference back before Python hides the banner on rerun.
+      const verification = await fetch('/_docagent/session', {
+        method:'POST', credentials:'same-origin', cache:'no-store',
+        headers:{'Content-Type':'application/json', 'X-Docagent-Request':'1'},
+        body:JSON.stringify({action:'verify_consent', ticket:args.action})
+      });
+      const saved = await verification.json();
+      ok = verification.ok && saved.ok === true;
+    }
+    notify('streamlit:setComponentValue', {value:{ok}, dataType:'json'});
+  } catch (_) {
+    notify('streamlit:setComponentValue', {value:{ok:false}, dataType:'json'});
+  }
+});
+notify('streamlit:componentReady', {apiVersion:1});
+notify('streamlit:setFrameHeight', {height:0});
+</script></body></html>

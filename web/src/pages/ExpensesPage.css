@@ -1,0 +1,29 @@
+.expenses-page { padding-block: 40px; }
+.expense-filters { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr) auto; gap: var(--space-3); align-items: end; padding: var(--space-4); margin-bottom: var(--space-4); }
+.expense-filters label { display: flex; flex-direction: column; gap: var(--space-1); font-size: 14px; min-width: 0; }
+.expense-filters input, .expense-filters select { width: 100%; min-width: 0; height: 44px; padding-inline: var(--space-2); border: 1px solid var(--color-border); border-radius: var(--radius-control); background: var(--color-surface); color: var(--color-text-primary); font: inherit; }
+.expense-filters input:focus, .expense-filters select:focus { outline: 2px solid var(--color-primary); outline-offset: 1px; }
+.expense-filters button { min-height: 44px; }
+.expense-filters button:disabled { opacity: .45; cursor: default; }
+.expenses-list { padding-inline: var(--space-4); min-height: 160px; }
+.expenses-results { display: flex; justify-content: space-between; flex-wrap: wrap; gap: var(--space-2); padding-block: var(--space-3); border-bottom: 1px solid var(--color-border); font-size: 14px; }
+.expenses-results span { color: var(--color-text-secondary); }
+.expenses-list ul { list-style: none; margin: 0; padding: 0; }
+.expenses-list li { border-bottom: 1px solid var(--color-border); }
+.expense-open { display: flex; align-items: center; gap: var(--space-3); min-height: 86px; padding: 14px 0; width: 100%; text-align: left; }
+.expenses-list li:last-child { border-bottom: none; }
+.expenses-description { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.expenses-description p { font-size: 14px; margin-top: 3px; }
+.expenses-amount { flex-shrink: 0; white-space: nowrap; }
+.expenses-empty { padding-block: var(--space-5); }
+.expenses-empty .text-action { margin-top: var(--space-3); }
+@media (max-width: 699px) {
+  .expense-filters { grid-template-columns: 1fr; padding: var(--space-3); }
+  .expenses-list { padding-inline: var(--space-3); }
+  .expense-open { flex-wrap: wrap; gap: var(--space-2); }
+  .expenses-amount { margin-left: auto; }
+}
+
+.expense-select { position: relative; display: block; }
+.expense-filters .expense-select select { appearance: none; -webkit-appearance: none; padding-right: 40px; }
+.expense-select > svg { position: absolute; right: var(--space-2); top: 50%; transform: translateY(-50%); pointer-events: none; }

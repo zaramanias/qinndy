@@ -1,0 +1,22 @@
+[Unit]
+Description=Encrypted qinndy online backup and off-host copy
+After=network-online.target
+Wants=network-online.target
+[Service]
+Type=oneshot
+User=qinndy
+Group=qinndy
+EnvironmentFile=/etc/qinndy/.env
+RuntimeDirectory=qinndy-backup
+RuntimeDirectoryMode=0700
+ExecStart=/opt/qinndy/.venv/bin/python /opt/qinndy/deployment/linux/backup_job.py
+UMask=0077
+TimeoutStartSec=30min
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/qinndy /var/backups/qinndy /run/qinndy-backup

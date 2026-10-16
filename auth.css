@@ -1,0 +1,131 @@
+/* Общая оболочка объединяет поле, счётчик и кнопку показа пароля. */
+.st-key-auth_screen [data-testid="stTextInputRootElement"],
+.st-key-auth_screen [data-testid="stTextInput"] [data-baseweb="input"] {
+    border: 1px solid rgba(148, 163, 184, 0.45) !important;
+    border-radius: 999px !important;
+    background: rgba(255, 255, 255, 0.75) !important;
+    overflow: hidden;
+    box-shadow: none !important;
+}
+
+.st-key-auth_screen [data-testid="stTextInputRootElement"]:focus-within,
+.st-key-auth_screen [data-testid="stTextInput"] [data-baseweb="input"]:focus-within {
+    border-color: #94a3b8 !important;
+    box-shadow: 0 0 0 1px #94a3b8 !important;
+    outline: none !important;
+}
+
+.st-key-auth_screen [data-testid="stTextInput"] input,
+.st-key-auth_screen [data-testid="stTextInput"] input:focus {
+    border: none !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    outline: none !important;
+    padding: 0.6rem 1.1rem !important;
+    font-size: 0.9rem !important;
+}
+
+.st-key-auth_screen [data-testid="stTextInputRootElement"] > div,
+.st-key-auth_screen [data-testid="stTextInput"] [data-baseweb="base-input"],
+.st-key-auth_screen [data-testid="stTextInput"] button {
+    background: transparent !important;
+}
+
+.st-key-auth_screen [data-testid="stTextInput"] button {
+    border: none !important;
+    border-radius: 999px !important;
+    box-shadow: none !important;
+}
+
+/* Меняем только небольшую кнопку получения кода. */
+.st-key-auth_screen .st-key-registration_send_code [data-testid="stFormSubmitButton"] button,
+.st-key-auth_screen .st-key-registration_send_code [data-testid="stFormSubmitButton"] button p {
+    font-size: 0.65rem !important;
+    letter-spacing: 0 !important;
+    white-space: nowrap !important;
+}
+
+.st-key-auth_screen .st-key-registration_send_code [data-testid="stFormSubmitButton"] button {
+    padding-inline: 6px !important;
+}
+
+/* Единая высота полей и всех кнопок авторизации. */
+.st-key-auth_screen {
+    --auth-control-height: 40px;
+}
+
+.st-key-auth_screen [data-testid="stTextInputRootElement"],
+.st-key-auth_screen [data-testid="stTextInput"] [data-baseweb="input"],
+.st-key-auth_screen div[data-testid="stFormSubmitButton"] button,
+.st-key-auth_screen div[data-testid="stButton"] button {
+    box-sizing: border-box !important;
+    height: var(--auth-control-height) !important;
+    min-height: var(--auth-control-height) !important;
+    max-height: var(--auth-control-height) !important;
+}
+
+.st-key-auth_screen [data-testid="stTextInput"] input {
+    box-sizing: border-box !important;
+    height: 100% !important;
+    min-height: 0 !important;
+}
+
+/* У пояснения не должно быть дополнительного пустого блока снизу. */
+.st-key-auth_screen [data-testid="stCaptionContainer"],
+.st-key-auth_screen [data-testid="stCaptionContainer"] p {
+    margin-bottom: 0 !important;
+}
+
+/* Центрирование подписей всех кнопок приложения на любом экране. */
+:is([data-testid="stFormSubmitButton"], [data-testid="stButton"], [data-testid="stDownloadButton"]) button {
+    display: flex !important;
+    justify-content: center !important;
+    align-items: center !important;
+    padding-block: 0 !important;
+    line-height: 1 !important;
+    text-align: center !important;
+}
+
+:is([data-testid="stFormSubmitButton"], [data-testid="stButton"], [data-testid="stDownloadButton"]) button [data-testid="stMarkdownContainer"] {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    align-self: center !important;
+    margin-block: 0 !important;
+    padding-block: 0 !important;
+    line-height: 1 !important;
+    text-align: center !important;
+}
+
+:is([data-testid="stFormSubmitButton"], [data-testid="stButton"], [data-testid="stDownloadButton"]) button p {
+    margin: 0 !important;
+    padding-block: 0 !important;
+    text-align: center !important;
+    line-height: 1 !important;
+}
+
+/* Заголовок и форма используют общую ширину, ограниченную экраном. */
+.st-key-auth_screen {
+    box-sizing: border-box;
+    width: 100% !important;
+    max-width: 560px !important;
+    margin-inline: auto !important;
+    padding: 3rem 0 3.5rem !important;
+}
+
+.st-key-auth_screen div[data-testid="stForm"] {
+    box-sizing: border-box !important;
+    width: 100% !important;
+    max-width: none !important;
+}
+
+.st-key-auth_screen h1 {
+    text-align: center !important;
+    overflow-wrap: anywhere;
+}
+
+/* Скрываем только ссылку-якорь заголовка на экранах авторизации. */
+.st-key-auth_screen h1 a {
+    display: none !important;
+}

@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light dark"><meta name="referrer" content="no-referrer">
+<title>qinndy · Reset password</title>
+<style nonce="__NONCE__">__TOKENS__
+__CSS__</style></head>
+<body><main class="card" aria-labelledby="title">
+<header><picture><source media="(prefers-color-scheme: dark)" srcset="/auth/email/assets/qinndy-logo-light.png"><img src="/auth/email/assets/qinndy-logo-primary.png" width="216" height="72" alt="qinndy"></picture>
+<label class="language"><span class="sr-only" data-copy="language">Language</span><select id="language" aria-label="Language"><option value="ru">RU</option><option value="en" selected>EN</option><option value="es">ES</option></select></label></header>
+<div class="intro"><span class="eyebrow" data-copy="eyebrow">ACCOUNT ACCESS</span><h1 id="title" tabindex="-1" data-copy="title">A fresh start.</h1><p id="description" data-copy="description">Choose a new password to get back to qinndy.</p></div>
+<form id="reset-form" method="post" action="/auth/email/reset">
+<label for="password" data-copy="password">New password</label><input id="password" name="password" type="password" autocomplete="new-password" required aria-describedby="hint status">
+<label for="confirmation" data-copy="confirmation">Repeat new password</label><input id="confirmation" name="confirmation" type="password" autocomplete="new-password" required aria-describedby="status">
+<p id="hint" class="hint" data-copy="hint">At least 6 characters, up to 72 UTF-8 bytes.</p>
+<p id="status" class="notice" role="alert" hidden></p>
+<button id="submit" type="submit" data-copy="submit">Save new password</button>
+</form>
+<section id="result" hidden aria-live="polite"><div id="result-icon" class="result-icon" aria-hidden="true">✓</div><h2 id="result-title" tabindex="-1"></h2><p id="result-text"></p></section>
+<footer data-copy="footer">A little more clarity. A little more peace of mind.</footer>
+<noscript>JavaScript is required. / Включите JavaScript. / Activa JavaScript.</noscript>
+</main><script nonce="__NONCE__">__JS__</script></body></html>

@@ -1,0 +1,107 @@
+{
+  "schema_version": "expense-assistant-v1",
+  "request_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "ok": true,
+  "status": "ANSWERED",
+  "answer": "За март 2031 года вы потратили на 6,25 меньше, чем за апрель 2031 года. Валюта у этих записей не указана.",
+  "tool": "compare_periods",
+  "tool_calls": 1,
+  "data": {
+    "first": {
+      "period": {
+        "date_from": "2031-04-01",
+        "date_to_exclusive": "2031-05-01"
+      },
+      "filters": {
+        "merchant": null,
+        "category": null,
+        "merchant_match": "NFKC_casefold_whitespace_exact"
+      },
+      "totals": [
+        {
+          "currency": null,
+          "currency_state": "UNKNOWN",
+          "value": "6.25",
+          "count": 2,
+          "expense_ids_sample": [
+            701,
+            702
+          ],
+          "trace_truncated": false,
+          "basis": "RECORDED_NOMINAL_AMOUNTS",
+          "currency_source": "unknown"
+        }
+      ],
+      "coverage": {
+        "matched_records": 2,
+        "expense_count": 2,
+        "money_included_records": 2,
+        "money_excluded_records": 0,
+        "count_excluded_records": 0,
+        "exclusions": [],
+        "receipt_reference_count": 2,
+        "complete_for_selected_record_scan": true,
+        "complete_history": false,
+        "item_completeness": "NOT_ASSESSED",
+        "eligibility_policy": "current_bound_expense_nonnegative_decimal_v1",
+        "limitations": [
+          "RECORDED_EXPENSES_ONLY",
+          "ITEM_COMPLETENESS_NOT_CLAIMED",
+          "UNKNOWN_CURRENCY_NOMINAL_ONLY; NOT_VERIFIED_MONETARY_TOTAL"
+        ]
+      },
+      "schema_version": "expense-calculations-v1"
+    },
+    "second": {
+      "period": {
+        "date_from": "2031-03-01",
+        "date_to_exclusive": "2031-04-01"
+      },
+      "filters": {
+        "merchant": null,
+        "category": null,
+        "merchant_match": "NFKC_casefold_whitespace_exact"
+      },
+      "totals": [],
+      "coverage": {
+        "matched_records": 0,
+        "expense_count": 0,
+        "money_included_records": 0,
+        "money_excluded_records": 0,
+        "count_excluded_records": 0,
+        "exclusions": [],
+        "receipt_reference_count": 0,
+        "complete_for_selected_record_scan": true,
+        "complete_history": false,
+        "item_completeness": "NOT_ASSESSED",
+        "eligibility_policy": "current_bound_expense_nonnegative_decimal_v1",
+        "limitations": [
+          "RECORDED_EXPENSES_ONLY",
+          "ITEM_COMPLETENESS_NOT_CLAIMED"
+        ]
+      },
+      "schema_version": "expense-calculations-v1"
+    },
+    "changes": [
+      {
+        "currency": null,
+        "currency_state": "UNKNOWN",
+        "first_value": "6.25",
+        "second_value": "0",
+        "difference": "-6.25",
+        "change_percent": null,
+        "percentage_unavailable_reason": "unknown_currency_nominal_only",
+        "basis": "RECORDED_NOMINAL_AMOUNTS",
+        "currency_source": "unknown"
+      }
+    ],
+    "expense_count_difference": -2,
+    "consistency": "both_periods_in_same_read_snapshot"
+  },
+  "warnings": [
+    "ITEM_COMPLETENESS_NOT_CLAIMED",
+    "RECORDED_EXPENSES_ONLY",
+    "UNKNOWN_CURRENCY_NOMINAL_ONLY; NOT_VERIFIED_MONETARY_TOTAL"
+  ],
+  "reference_date": "2031-04-15"
+}

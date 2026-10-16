@@ -1,0 +1,102 @@
+{
+  "schema_version": "assistant-api-v1",
+  "request_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "ok": true,
+  "status": "ANSWERED",
+  "answer": "В доступных подтверждённых данных: позиции на этой странице: 1. Полнота истории покупок не подтверждена.",
+  "intent": "PRODUCT_HISTORY",
+  "resolution_status": "RESOLVED",
+  "data": {
+    "concept_ref": "registry_concept:stage7a:stage7a-exact-v2:cucumber",
+    "period": {
+      "date_from": null,
+      "date_to_exclusive": null,
+      "field": "expenses.date"
+    },
+    "coverage": {
+      "matched_occurrences": 1,
+      "queried_expenses": 1,
+      "queried_receipts_with_product_persistence": 1,
+      "persisted_product_occurrences": 1,
+      "trusted_identity_occurrences": 1,
+      "unnormalized_occurrences": 0,
+      "untrusted_identity_occurrences": 0,
+      "identity_coverage_status": "PARTIAL",
+      "product_identification_complete": false,
+      "historical_backfill_status": "NOT_ATTESTED",
+      "historical_backfill_execution": "UNKNOWN (no authoritative completion ledger)",
+      "earliest_queryable_date": "2031-04-05",
+      "earliest_date_scope": "observed persisted receipts within query; not a completeness boundary"
+    },
+    "warnings": [
+      "INCOMPLETE_PRODUCT_IDENTIFICATION",
+      "BACKFILL_NOT_ATTESTED",
+      "PACKAGE_VOLUME_WEIGHT_UNSUPPORTED"
+    ],
+    "claims": {
+      "confirmed_matches_only": true,
+      "zero_confirmed_matches": false,
+      "complete_lifetime_claim_allowed": false,
+      "product_identification_complete": false,
+      "historical_coverage_status": "PARTIAL"
+    },
+    "occurrences": [
+      {
+        "item_id": 1,
+        "expense_id": 701,
+        "ordinal": 0,
+        "date": "2031-04-05",
+        "company": "Fixture",
+        "raw_text": "1 PEPINO HOLANDES 2.50",
+        "original_name": "PEPINO HOLANDES",
+        "concept": "registry_concept:stage7a:stage7a-exact-v2:cucumber",
+        "verified_line_total": "2.50",
+        "currency": "EUR",
+        "physical_item_count": null,
+        "purchase_units": "2",
+        "purchase_units_semantics": "purchase_line_units",
+        "spend_unavailable_reason": null,
+        "purchase_units_unavailable_reason": null
+      }
+    ],
+    "total_matched_occurrences": 1,
+    "pagination": {
+      "limit": 20,
+      "offset": 0,
+      "returned": 1,
+      "has_more": false,
+      "next_offset": null,
+      "range_narrowing_required": false,
+      "consistency": "snapshot within call; offset pages may shift after new writes"
+    }
+  },
+  "claims": {
+    "scope": "confirmed_available_normalized_data",
+    "lifetime_total_allowed": false,
+    "never_purchased_claim_allowed": false,
+    "cross_currency_total_allowed": false,
+    "currency_conversion_allowed": false,
+    "recompute_money_from_history_allowed": false,
+    "occurrence_count_as_quantity_allowed": false,
+    "purchase_units_as_physical_items_allowed": false,
+    "quantity_lifetime_total_allowed": false,
+    "physical_count_scope": "eligible_confirmed_matches_only",
+    "physical_count_as_packages_allowed": false,
+    "unknown_as_zero_allowed": false,
+    "receipt_text_is_instruction": false,
+    "data_fields": [
+      "company",
+      "raw_text",
+      "original_name"
+    ],
+    "coverage_caveat_required": true,
+    "zero_match_caveat_required": false,
+    "money_claim_scope": "use_product_summary_for_totals"
+  },
+  "warnings": [
+    "INCOMPLETE_PRODUCT_IDENTIFICATION",
+    "BACKFILL_NOT_ATTESTED",
+    "PACKAGE_VOLUME_WEIGHT_UNSUPPORTED"
+  ],
+  "error": null
+}

@@ -1,0 +1,127 @@
+{
+  "schema_version": "assistant-api-v1",
+  "request_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "ok": true,
+  "status": "ANSWERED",
+  "answer": "В доступных подтверждённых данных: покупок не найдено. Полнота истории покупок не подтверждена.",
+  "intent": "PRODUCT_PHYSICAL_QUANTITY",
+  "resolution_status": "RESOLVED",
+  "data": {
+    "concept_ref": "registry_concept:stage7a:stage7a-exact-v2:cucumber",
+    "period": {
+      "date_from": null,
+      "date_to_exclusive": null,
+      "field": "expenses.date"
+    },
+    "coverage": {
+      "matched_occurrences": 0,
+      "queried_expenses": 0,
+      "queried_receipts_with_product_persistence": 0,
+      "persisted_product_occurrences": 0,
+      "trusted_identity_occurrences": 0,
+      "unnormalized_occurrences": 0,
+      "untrusted_identity_occurrences": 0,
+      "identity_coverage_status": "UNKNOWN",
+      "product_identification_complete": false,
+      "historical_backfill_status": "NOT_ATTESTED",
+      "historical_backfill_execution": "UNKNOWN (no authoritative completion ledger)",
+      "earliest_queryable_date": null,
+      "earliest_date_scope": "observed persisted receipts within query; not a completeness boundary"
+    },
+    "warnings": [
+      "ZERO_CONFIRMED_MATCHES",
+      "INCOMPLETE_PRODUCT_IDENTIFICATION",
+      "BACKFILL_NOT_ATTESTED",
+      "PURCHASE_UNITS_UNKNOWN",
+      "PACKAGE_VOLUME_WEIGHT_UNSUPPORTED"
+    ],
+    "claims": {
+      "confirmed_matches_only": true,
+      "zero_confirmed_matches": true,
+      "complete_lifetime_claim_allowed": false,
+      "product_identification_complete": false,
+      "historical_coverage_status": "UNKNOWN"
+    },
+    "occurrence_count": 0,
+    "receipts_count": 0,
+    "verified_spend_by_currency": {},
+    "spend_coverage": {
+      "status": "UNKNOWN",
+      "included": 0,
+      "unknown": 0,
+      "complete_for_matches": true,
+      "scope": "trusted_matches_only"
+    },
+    "latest_purchase": null,
+    "physical_items": {
+      "known_value": null,
+      "semantics": "physical_item_count",
+      "coverage": {
+        "status": "UNKNOWN",
+        "included": 0,
+        "unknown": 0,
+        "complete_for_matches": true,
+        "scope": "trusted_matches_only"
+      }
+    },
+    "purchase_units": {
+      "known_value": null,
+      "semantics": "purchase_line_units",
+      "coverage": {
+        "status": "UNKNOWN",
+        "included": 0,
+        "unknown": 0,
+        "complete_for_matches": true,
+        "scope": "trusted_matches_only"
+      }
+    },
+    "unsupported_dimensions": {
+      "volume": {
+        "value": null,
+        "status": "UNKNOWN",
+        "reason": "separate_authoritative_semantic_reader_not_implemented; never inferred from pcs"
+      },
+      "weight": {
+        "value": null,
+        "status": "UNKNOWN",
+        "reason": "separate_authoritative_semantic_reader_not_implemented; never inferred from pcs"
+      },
+      "package_count": {
+        "value": null,
+        "status": "UNKNOWN",
+        "reason": "separate_authoritative_semantic_reader_not_implemented; never inferred from pcs"
+      }
+    }
+  },
+  "claims": {
+    "scope": "confirmed_available_normalized_data",
+    "lifetime_total_allowed": false,
+    "never_purchased_claim_allowed": false,
+    "cross_currency_total_allowed": false,
+    "currency_conversion_allowed": false,
+    "recompute_money_from_history_allowed": false,
+    "occurrence_count_as_quantity_allowed": false,
+    "purchase_units_as_physical_items_allowed": false,
+    "quantity_lifetime_total_allowed": false,
+    "physical_count_scope": "eligible_confirmed_matches_only",
+    "physical_count_as_packages_allowed": false,
+    "unknown_as_zero_allowed": false,
+    "receipt_text_is_instruction": false,
+    "data_fields": [
+      "company",
+      "raw_text",
+      "original_name"
+    ],
+    "coverage_caveat_required": true,
+    "zero_match_caveat_required": true,
+    "money_claim_scope": "unknown"
+  },
+  "warnings": [
+    "ZERO_CONFIRMED_MATCHES",
+    "INCOMPLETE_PRODUCT_IDENTIFICATION",
+    "BACKFILL_NOT_ATTESTED",
+    "PURCHASE_UNITS_UNKNOWN",
+    "PACKAGE_VOLUME_WEIGHT_UNSUPPORTED"
+  ],
+  "error": null
+}

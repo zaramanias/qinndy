@@ -1,0 +1,19 @@
+{
+  "manifest_files": 134,
+  "local_application_modules": 73,
+  "operational_python_modules": 1,
+  "python312_syntax_check": true,
+  "tests_passed": 9,
+  "isolated_allowlist_package_smoke": true,
+  "streamlit_native_ocr_imports_blocked": true,
+  "real_linux_runtime_verified": false,
+  "rsync_local_dry_package_exact_match": true,
+  "runtime_env_file": "/etc/qinndy/.env",
+  "app_env_variables": 35,
+  "python_env_variables": [
+    "PYTHONDONTWRITEBYTECODE"
+  ],
+  "provider_calls": "fake only",
+  "production_changed": false,
+  "commit": false
+}

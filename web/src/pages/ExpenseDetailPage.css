@@ -1,0 +1,16 @@
+.expense-detail { padding-block: 40px; }
+.expense-detail > .text-action { margin-bottom: var(--space-4); }
+.expense-detail-card { max-width: 660px; padding: var(--space-5); }
+.expense-detail fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: var(--space-4); min-width: 0; }
+.expense-detail label { display: grid; gap: var(--space-1); min-width: 0; font-size: 14px; }
+.expense-detail input, .expense-detail select { width: 100%; min-width: 0; height: 48px; border: 1px solid var(--color-border); border-radius: var(--radius-control); background: var(--color-surface); color: var(--color-text-primary); padding-inline: var(--space-2); font: inherit; }
+.expense-detail input:focus, .expense-detail select:focus { outline: 2px solid var(--color-primary); outline-offset: 1px; }
+.detail-category { display: flex; gap: var(--space-2); align-items: center; }
+.detail-fields { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
+.detail-save { background: var(--color-primary); color: var(--color-surface); border-radius: var(--radius-control); padding: var(--space-2) var(--space-4); justify-self: start; }
+.expense-detail button:disabled { opacity: .5; cursor: default; }
+.detail-receipt, .detail-danger { margin-top: var(--space-5); padding-top: var(--space-4); border-top: 1px solid var(--color-border); }
+.detail-receipt h2 { font-size: 18px; margin: 0 0 var(--space-3); }
+.detail-receipt img { display: block; max-width: 100%; max-height: 600px; object-fit: contain; margin-top: var(--space-3); border-radius: var(--radius-control); }
+.detail-danger button { color: var(--color-auth-error); }
+@media (max-width: 699px) { .expense-detail-card { padding: var(--space-3); } .detail-fields { grid-template-columns: 1fr; } }

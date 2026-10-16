@@ -1,0 +1,105 @@
+"""Small source-bound fast path and persisted-candidate merchant resolution."""
+import re
+import unicodedata
+from difflib import SequenceMatcher
+
+
+class MerchantAmbiguity(ValueError):
+    pass
+
+
+_CYR = dict(zip('абвгдеёзийклмнопрстуфхцыэ',
+                    ('a','b','v','g','d','e','e','z','i','i','k','l','m','n','o','p','r','s','t','u','f','h','c','y','e')))
+_CYR.update(ж='zh',ч='ch',ш='sh',щ='shch',ю='yu',я='ya',ь='',ъ='')
+
+
+def key(text):
+    text = unicodedata.normalize('NFKD', text.casefold())
+    return ' '.join(re.findall(r'[a-z0-9]+', ''.join(_CYR.get(c,c) for c in text if not unicodedata.combining(c)))).replace('c','k')
+
+
+def resolve_merchant(query, candidates):
+    """No invented names. Exact canonical match wins; fuzzy needs a margin."""
+    if len(candidates) > 200:
+        raise MerchantAmbiguity('narrow_period')
+    q = re.sub(r'^(?:в|у|из)\s+', '', query.casefold()).strip()
+    forms = {key(q)}
+    if re.search('[а-яё]',q) and q[-1:] in 'аыуеи':
+        forms.add(key(q[:-1]))
+    exact = sorted({c for c in candidates if key(c) in forms})
+    if len(exact) == 1:
+        return exact[0]
+    if len(exact) > 1:
+        raise MerchantAmbiguity('ambiguous_merchant')
+    scored = []
+    for candidate in candidates:
+        k = key(candidate)
+        variants = {k, k[:-1]} if k.endswith('a') else {k}
+        score = max(SequenceMatcher(None,f,v).ratio() for f in forms for v in variants)
+        # Short brands need exact normalized form, not a one-letter guess.
+        if min(map(len,forms)) < 4 and not forms & variants:
+            score = 0
+        scored.append((score,candidate))
+    scored.sort(reverse=True)
+    if scored and scored[0][0] >= .88 and (len(scored)==1 or scored[0][0]-scored[1][0] >= .12):
+        return scored[0][1]
+    raise MerchantAmbiguity('merchant_not_unique_or_not_found')
+
+
+def simple_selection(text):
+    """Only exact small RU grammar; any unexplained text goes to strict LLM fallback."""
+    t = text.strip().lower().rstrip('?.!')
+    patterns = [('TODAY',r'сегодня'),('YESTERDAY',r'вчера'),
+                ('THIS_MONTH',r'(?:в\s+)?этом месяце|этот месяц'),
+                ('LAST_MONTH',r'(?:в\s+)?прошлом месяце|прошлый месяц'),
+                ('THIS_WEEK',r'(?:на\s+)?этой неделе'),('LAST_WEEK',r'(?:на\s+)?прошлой неделе'),
+                ('LAST_DAYS',r'последние (?:7|30) дней')]
+    hits = []
+    for kind, pattern in patterns:
+        for match in re.finditer(r'(?<!\w)(?:'+pattern+r')(?!\w)',t):
+            hits.append((match.start(),match.end(),dict(kind=kind,phrase=text.strip()[match.start():match.end()])))
+    hits.sort()
+    # Explicit ellipsis is permitted ONLY in this comparison grammar.
+    comparison = re.fullmatch(r'насколько (?:больше|меньше) я потратил в этом месяце чем в прошлом',t)
+    base = dict(status='SUPPORTED',intent='SPEND',tool='spend_summary',language='ru',first_period=None,
+                second_period=None,merchant_phrase=None,category_phrase=None,category=None,
+                group_by=None,limit=None,offset=None,item_phrase=None)
+    if comparison:
+        base.update(intent='COMPARE',tool='compare_periods',
+                    first_period=dict(kind='LAST_MONTH',phrase='в прошлом'),
+                    second_period=dict(kind='THIS_MONTH',phrase='в этом месяце'))
+        return base
+    if len(hits) > 1:
+        return None
+    if hits:
+        a,b,period = hits[0]
+        rest = (t[:a]+t[b:]).strip()
+        rest = re.sub(r'\s+(?:за|в|на)$','',rest).strip()
+        base['first_period'] = period
+    else:
+        # Unrecognized dates must never be swallowed as part of an item name.
+        if re.search(r'\d|сентябр|октябр|январ|феврал|март|апрел|ма[йяе]|ию[нл]|август|ноябр|декабр|месяц|недел|сегодня|вчера|прошл|всё время|все время|за год',t):
+            return None
+        rest = t
+    # Item noun phrases remain copied data; no translation / product classification here.
+    m = re.fullmatch(r'сколько (.+?) я купил(?:а)?(?: в (.+))?',rest)
+    if m:
+        base.update(intent='ITEM_QUANTITY',tool='receipt_items',item_phrase=m[1],merchant_phrase=m[2])
+    else:
+        m = re.fullmatch(r'сколько (?:я )?потратил(?:а)? на (.+?)(?: в (.+))?',rest)
+        if m:
+            # Category phrases use the existing canonical classifier fallback.
+            if m[1] in ('продукты','одежду','транспорт','товары для дома'):
+                return None
+            base.update(intent='ITEM_SPEND',tool='receipt_items',item_phrase=m[1],merchant_phrase=m[2])
+        else:
+            m = re.fullmatch(r'(сколько раз|где) (?:я )?покупал(?:а)? (.+?)(?: в (.+))?',rest)
+            if m:
+                base.update(intent='ITEM_FREQUENCY' if m[1]=='сколько раз' else 'ITEM_MERCHANTS',
+                            tool='receipt_items',item_phrase=m[2],merchant_phrase=m[3])
+            else:
+                m = re.fullmatch(r'сколько (?:я )?потратил(?:а)?(?: в (.+))?',rest)
+                if not m or not hits:
+                    return None
+                base['merchant_phrase'] = m[1]
+    return base

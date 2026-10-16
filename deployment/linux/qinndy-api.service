@@ -1,0 +1,23 @@
+[Unit]
+Description=qinndy API (single instance)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=qinndy
+Group=qinndy
+WorkingDirectory=/opt/qinndy
+EnvironmentFile=/etc/qinndy/.env
+ExecStart=/opt/qinndy/.venv/bin/python -m uvicorn api_app:app --host 127.0.0.1 --port 8000 --workers 1 --proxy-headers --forwarded-allow-ips=127.0.0.1 --timeout-graceful-shutdown 60
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=75
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/qinndy
+
+[Install]
+WantedBy=multi-user.target

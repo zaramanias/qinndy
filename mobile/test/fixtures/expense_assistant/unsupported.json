@@ -1,0 +1,12 @@
+{
+  "schema_version": "expense-assistant-v1",
+  "request_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "ok": true,
+  "status": "UNSUPPORTED",
+  "answer": "Пока доступны итоги, списки и сравнения расходов за указанный период.",
+  "tool": null,
+  "tool_calls": 0,
+  "data": null,
+  "warnings": [],
+  "reference_date": "2031-04-15"
+}

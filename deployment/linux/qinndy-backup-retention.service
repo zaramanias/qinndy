@@ -1,0 +1,10 @@
+# Install ONLY on the independent storage host.
+[Unit]
+Description=Retain 30 encrypted qinndy archives on backup host
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /opt/qinndy-backup/backup.py retain /srv/qinndy-backups --keep 30
+UMask=0077
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/srv/qinndy-backups

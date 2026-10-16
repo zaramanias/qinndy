@@ -1,0 +1,360 @@
+{
+  "production_env_file": "/etc/qinndy/.env",
+  "source": "Static application references; no secret values read",
+  "variables": {
+    "BRAVE_SEARCH_API_KEY": [
+      {
+        "file": "merchant_search.py",
+        "line": 30,
+        "default_expression": null
+      }
+    ],
+    "OPENAI_API_KEY": [
+      {
+        "file": "assistant_foundation/intent_provider.py",
+        "line": 32,
+        "default_expression": null
+      }
+    ],
+    "QINNDY_ANDROID_SHA256_CERT_FINGERPRINTS": [
+      {
+        "file": "api_app_links.py",
+        "line": 22,
+        "default_expression": "''"
+      }
+    ],
+    "QINNDY_ASSISTANT_GLOBAL_DAILY_LIMIT": [
+      {
+        "file": "api_admission.py",
+        "line": 27,
+        "default_expression": "300"
+      }
+    ],
+    "QINNDY_ASSISTANT_GLOBAL_LIMIT": [
+      {
+        "file": "api_admission.py",
+        "line": 25,
+        "default_expression": "100"
+      }
+    ],
+    "QINNDY_ASSISTANT_ITEMS_ENABLED": [
+      {
+        "file": "assistant_foundation/writer.py",
+        "line": 17,
+        "default_expression": null
+      }
+    ],
+    "QINNDY_ASSISTANT_MAX_CONCURRENT": [
+      {
+        "file": "api_admission.py",
+        "line": 28,
+        "default_expression": "2"
+      }
+    ],
+    "QINNDY_ASSISTANT_MODEL": [
+      {
+        "file": "assistant_foundation/intent_provider.py",
+        "line": 33,
+        "default_expression": "'gpt-5.4-mini'"
+      }
+    ],
+    "QINNDY_ASSISTANT_USER_DAILY_LIMIT": [
+      {
+        "file": "api_admission.py",
+        "line": 26,
+        "default_expression": "30"
+      }
+    ],
+    "QINNDY_ASSISTANT_USER_LIMIT": [
+      {
+        "file": "api_admission.py",
+        "line": 24,
+        "default_expression": "10"
+      }
+    ],
+    "QINNDY_ASSISTANT_WINDOW_SECONDS": [
+      {
+        "file": "api_admission.py",
+        "line": 23,
+        "default_expression": "3600"
+      }
+    ],
+    "QINNDY_DATA_DIR": [
+      {
+        "file": "runtime_paths.py",
+        "line": 9,
+        "default_expression": "str(ROOT)"
+      }
+    ],
+    "QINNDY_DEFAULT_CURRENCY": [
+      {
+        "file": "assistant_foundation/currency_policy.py",
+        "line": 14,
+        "default_expression": "'' (UNKNOWN)",
+        "semantics": "Application denomination assumption; never OCR verification"
+      }
+    ],
+    "QINNDY_DEV_CORS_ORIGINS": [
+      {
+        "file": "api_app.py",
+        "line": 44,
+        "default_expression": "''"
+      }
+    ],
+    "QINNDY_EMAIL_LANGUAGE": [
+      {
+        "file": "email_templates.py",
+        "line": 154,
+        "default_expression": "'en'"
+      }
+    ],
+    "QINNDY_EMAIL_LOGO_DARK_URL": [
+      {
+        "file": "email_templates.py",
+        "line": 193,
+        "default_expression": null
+      }
+    ],
+    "QINNDY_EMAIL_LOGO_LIGHT_URL": [
+      {
+        "file": "email_templates.py",
+        "line": 192,
+        "default_expression": null
+      }
+    ],
+    "QINNDY_MAIL_QUEUE_KEY": [
+      {
+        "file": "email_outbox.py",
+        "line": 31,
+        "default_expression": null
+      }
+    ],
+    "QINNDY_MAX_ACTIVE_PENDING": [
+      {
+        "file": "api_admission.py",
+        "line": 34,
+        "default_expression": "5"
+      }
+    ],
+    "QINNDY_MIN_FREE_DISK_BYTES": [
+      {
+        "file": "api_admission.py",
+        "line": 35,
+        "default_expression": "1024 ** 3"
+      }
+    ],
+    "QINNDY_MIN_FREE_DISK_PERCENT": [
+      {
+        "file": "api_admission.py",
+        "line": 36,
+        "default_expression": "10"
+      }
+    ],
+    "QINNDY_OCR_ENGINE": [
+      {
+        "file": "ocr.py",
+        "line": 8,
+        "default_expression": "'apple' if sys.platform == 'darwin' else ''"
+      },
+      {
+        "file": "ocr.py",
+        "line": 13,
+        "default_expression": "'apple' if sys.platform == 'darwin' else ''"
+      }
+    ],
+    "QINNDY_PREPARE_GLOBAL_DAILY_LIMIT": [
+      {
+        "file": "api_admission.py",
+        "line": 33,
+        "default_expression": "300"
+      }
+    ],
+    "QINNDY_PREPARE_GLOBAL_LIMIT": [
+      {
+        "file": "api_admission.py",
+        "line": 31,
+        "default_expression": "100"
+      }
+    ],
+    "QINNDY_PREPARE_USER_DAILY_LIMIT": [
+      {
+        "file": "api_admission.py",
+        "line": 32,
+        "default_expression": "30"
+      }
+    ],
+    "QINNDY_PREPARE_USER_LIMIT": [
+      {
+        "file": "api_admission.py",
+        "line": 30,
+        "default_expression": "10"
+      }
+    ],
+    "QINNDY_PREPARE_WINDOW_SECONDS": [
+      {
+        "file": "api_admission.py",
+        "line": 29,
+        "default_expression": "3600"
+      }
+    ],
+    "QINNDY_PRODUCT_IDENTITY_ENABLED": [
+      {
+        "file": "assistant_foundation/writer.py",
+        "line": 95,
+        "default_expression": null
+      }
+    ],
+    "QINNDY_PUBLIC_API_ORIGIN": [
+      {
+        "file": "email_links.py",
+        "line": 15,
+        "default_expression": "''"
+      }
+    ],
+    "QINNDY_SMTP_FROM": [
+      {
+        "file": "mailer.py",
+        "line": 16,
+        "default_expression": null
+      }
+    ],
+    "QINNDY_SMTP_HOST": [
+      {
+        "file": "mailer.py",
+        "line": 12,
+        "default_expression": "'smtp.gmail.com'"
+      }
+    ],
+    "QINNDY_SMTP_PASSWORD": [
+      {
+        "file": "mailer.py",
+        "line": 15,
+        "default_expression": null
+      }
+    ],
+    "QINNDY_SMTP_PORT": [
+      {
+        "file": "mailer.py",
+        "line": 13,
+        "default_expression": "'465'"
+      }
+    ],
+    "QINNDY_SMTP_USER": [
+      {
+        "file": "mailer.py",
+        "line": 14,
+        "default_expression": null
+      }
+    ],
+    "RESEND_API_KEY": [
+      {
+        "file": "email_outbox.py",
+        "line": 34,
+        "default_expression": null
+      },
+      {
+        "file": "resend_mailer.py",
+        "line": 23,
+        "default_expression": null
+      },
+      {
+        "file": "resend_mailer.py",
+        "line": 33,
+        "default_expression": "''"
+      }
+    ],
+    "RESEND_FROM_EMAIL": [
+      {
+        "file": "email_outbox.py",
+        "line": 54,
+        "default_expression": "'support@qinndy.com'"
+      },
+      {
+        "file": "email_outbox.py",
+        "line": 76,
+        "default_expression": "'support@qinndy.com'"
+      },
+      {
+        "file": "resend_mailer.py",
+        "line": 31,
+        "default_expression": "'support@qinndy.com'"
+      }
+    ]
+  },
+  "process_variables": {
+    "PYTHONDONTWRITEBYTECODE": {
+      "source": "/etc/qinndy/.env",
+      "template_default": "1"
+    }
+  },
+  "excluded_optional_runtime_variables": {
+    "QINNDY_PADDLE_MODE": "Optional Paddle engine only; disabled/not shipped in Linux API manifest"
+  },
+  "backup_job_variables": {
+    "QINNDY_BACKUP_DIR": {
+      "source": "/etc/qinndy/.env",
+      "reference": "deployment/linux/backup_job.py",
+      "secret_value": false
+    },
+    "QINNDY_BACKUP_RECIPIENTS_FILE": {
+      "source": "/etc/qinndy/.env",
+      "reference": "deployment/linux/backup_job.py",
+      "secret_value": false
+    },
+    "QINNDY_BACKUP_STAGE_DIR": {
+      "source": "/etc/qinndy/.env",
+      "reference": "deployment/linux/backup_job.py",
+      "secret_value": false
+    },
+    "QINNDY_BACKUP_KEEP_LOCAL": {
+      "source": "/etc/qinndy/.env",
+      "reference": "deployment/linux/backup_job.py",
+      "secret_value": false
+    },
+    "QINNDY_BACKUP_REMOTE_HOST": {
+      "source": "/etc/qinndy/.env",
+      "reference": "deployment/linux/backup_job.py",
+      "secret_value": false
+    },
+    "QINNDY_BACKUP_REMOTE_DIR": {
+      "source": "/etc/qinndy/.env",
+      "reference": "deployment/linux/backup_job.py",
+      "secret_value": false
+    },
+    "QINNDY_BACKUP_SSH_KEY": {
+      "source": "/etc/qinndy/.env",
+      "reference": "deployment/linux/backup_job.py",
+      "secret_value": false
+    },
+    "QINNDY_BACKUP_KNOWN_HOSTS": {
+      "source": "/etc/qinndy/.env",
+      "reference": "deployment/linux/backup_job.py",
+      "secret_value": false
+    }
+  },
+  "public_auth_admission_variables": {
+    "source": "api_auth.py via api_admission._setting; optional overrides, no secrets",
+    "defaults": {
+      "QINNDY_AUTH_LOGIN_SOURCE_BURST_LIMIT": 10,
+      "QINNDY_AUTH_LOGIN_SOURCE_LIMIT": 50,
+      "QINNDY_AUTH_LOGIN_GLOBAL_LIMIT": 100,
+      "QINNDY_AUTH_LOGIN_SOURCE_DAILY_LIMIT": 1000,
+      "QINNDY_AUTH_LOGIN_GLOBAL_DAILY_LIMIT": 10000,
+      "QINNDY_AUTH_SEND_SOURCE_BURST_LIMIT": 5,
+      "QINNDY_AUTH_SEND_SOURCE_LIMIT": 10,
+      "QINNDY_AUTH_SEND_GLOBAL_LIMIT": 30,
+      "QINNDY_AUTH_SEND_SOURCE_DAILY_LIMIT": 100,
+      "QINNDY_AUTH_SEND_GLOBAL_DAILY_LIMIT": 500,
+      "QINNDY_AUTH_VERIFY_SOURCE_BURST_LIMIT": 10,
+      "QINNDY_AUTH_VERIFY_SOURCE_LIMIT": 30,
+      "QINNDY_AUTH_VERIFY_GLOBAL_LIMIT": 100,
+      "QINNDY_AUTH_VERIFY_SOURCE_DAILY_LIMIT": 300,
+      "QINNDY_AUTH_VERIFY_GLOBAL_DAILY_LIMIT": 3000,
+      "QINNDY_AUTH_LOGIN_ACCOUNT_BURST_LIMIT": 5,
+      "QINNDY_AUTH_LOGIN_ACCOUNT_DAILY_LIMIT": 100,
+      "QINNDY_AUTH_RESET_ACCOUNT_COOLDOWN_LIMIT": 1,
+      "QINNDY_AUTH_RESET_ACCOUNT_DAILY_LIMIT": 5,
+      "QINNDY_AUTH_REGISTRATION_ACCOUNT_DAILY_LIMIT": 5
+    }
+  }
+}

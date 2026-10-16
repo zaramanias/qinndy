@@ -1,0 +1,6 @@
+{
+  "fixture_origin": "hand-authored reproduction, not captured live payload",
+  "language": "ru",
+  "sentence_ids": ["scope", "matches", "purchase_quantity", "line_total", "volume"],
+  "expected_old_error": "invalid_or_incomplete_sentence_selection"
+}

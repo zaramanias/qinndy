@@ -1,0 +1,12 @@
+{
+  "schema_version": "expense-assistant-v1",
+  "request_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "ok": true,
+  "status": "CLARIFICATION_REQUIRED",
+  "answer": "Уточните период и фильтры, например: сентябрь 2026 или последние 7 дней.",
+  "tool": null,
+  "tool_calls": 0,
+  "data": null,
+  "warnings": [],
+  "reference_date": "2031-04-15"
+}

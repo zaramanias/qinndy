@@ -1,0 +1,20 @@
+.site-header { position: sticky; top: 0; z-index: 20; background: var(--color-header-surface); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); border-bottom: 1px solid var(--color-header-border); }
+.header-inner { display: flex; align-items: center; gap: var(--space-5); height: 64px; padding-block: 0; }
+.brand { padding: 0; flex-shrink: 0; }
+.brand img { display: block; width: 158px; height: auto; }
+.header-inner nav { display: flex; gap: var(--space-1); }
+.nav-link { display: flex; align-items: center; gap: var(--space-2); color: var(--color-text-secondary); padding: 14px 18px; border-radius: var(--radius-control); font-weight: 500; white-space: nowrap; }
+.nav-link.active { background: var(--color-soft); color: var(--color-primary); }
+.header-actions { display: flex; align-items: center; gap: var(--space-3); margin-left: auto; }
+.bell, .avatar { width: 46px; height: 46px; border-radius: var(--radius-pill); display: grid; place-items: center; }
+.bell { position: relative; border: 1px solid var(--color-border); color: var(--color-text-secondary); }
+.bell i { position: absolute; right: 11px; top: 9px; width: 6px; height: 6px; border-radius: var(--radius-pill); background: var(--color-primary); border: 1px solid var(--color-surface); }
+.avatar { background: var(--color-primary); color: var(--color-surface); border: 3px solid var(--color-surface); box-shadow: var(--shadow-card); font-size: 18px; }
+.profile { position: relative; }
+.profile-dropdown { position: absolute; top: calc(100% + 18px); right: 0; width: 280px; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-card); box-shadow: var(--shadow-menu); overflow: hidden; }
+.profile-identity { display: grid; padding: var(--space-4); border-bottom: 1px solid var(--color-border); }
+.profile-identity span { color: var(--color-text-secondary); font-size: 14px; overflow-wrap: anywhere; }
+.profile-dropdown button { display: block; width: 100%; padding: 16px 24px; text-align: left; color: var(--color-text-secondary); }
+.profile-dropdown button:hover { background: var(--color-background); }
+.profile-dropdown .logout { color: var(--color-danger); border-top: 1px solid var(--color-border); }
+@media (max-width: 1099px) { .header-inner { height: auto; padding-block: 20px; flex-wrap: wrap; gap: var(--space-3); } .header-inner nav { order: 3; width: 100%; overflow-x: auto; } .nav-link { padding: 10px 14px; } }

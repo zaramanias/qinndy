@@ -1,0 +1,208 @@
+/* Shared palette: system preference on first paint, Streamlit preference thereafter. */
+:root {
+    --expense-bg: #e8eef6;
+    --expense-panel: rgba(255,255,255,.65);
+    --expense-field: #f8fafc;
+    --expense-text: #1e293b;
+    --expense-muted: #526177;
+    --expense-border: #cbd5e1;
+    --expense-button: linear-gradient(135deg,#1e293b,#0f172a);
+    --expense-focus: #64748b;
+    --expense-notice: #edf2fa;
+}
+@media (prefers-color-scheme: dark) {
+    :root {
+        --expense-bg: #0d1422;
+        --expense-panel: rgba(25,37,56,.9);
+        --expense-field: #111c2e;
+        --expense-text: #edf2fa;
+        --expense-muted: #b0bfd3;
+        --expense-border: #3b4c65;
+        --expense-button: linear-gradient(135deg,#344969,#253652);
+        --expense-focus: #93b4f5;
+        --expense-notice: #26364b;
+    }
+}
+/* Explicit Streamlit theme overrides are inserted here. */
+THEME_OVERRIDE
+
+[data-testid="stAppViewContainer"] {
+    background: radial-gradient(ellipse at 15% 10%,rgba(99,102,241,.12),transparent 50%),
+                radial-gradient(ellipse at 85% 30%,rgba(56,189,248,.10),transparent 50%),
+                var(--expense-bg) !important;
+    color: var(--expense-text);
+}
+[data-testid="stAppViewContainer"] :is(h1,h2,h3,h4,h5,h6,.header-title,[data-testid="stMetricValue"],[data-testid="stMetricLabel"]),
+.st-key-auth_screen h1 {
+    color: var(--expense-text) !important;
+}
+[data-testid="stAppViewContainer"] :is(.header-user,.header-user p,[data-testid="stCaptionContainer"],[data-testid="stCaptionContainer"] p,label p) {
+    color: var(--expense-muted) !important;
+}
+[data-testid="stAppViewContainer"] :is([data-testid="stForm"],[data-testid="stMetric"],[role="tabpanel"],[data-testid="stFileUploaderDropzone"]),
+[data-testid="stAppViewContainer"]:not(:has(.st-key-auth_screen)) :is([data-testid="stForm"],[data-testid="stMetric"],[role="tabpanel"],[data-testid="stFileUploaderDropzone"]),
+.st-key-auth_screen div[data-testid="stForm"] {
+    background: var(--expense-panel) !important;
+    border-color: var(--expense-border) !important;
+    color: var(--expense-text) !important;
+}
+[data-testid="stApp"] :is([data-baseweb="input"],[data-baseweb="textarea"],[data-baseweb="select"] > div,[data-testid="stChatInput"]),
+.st-key-auth_screen [data-testid="stTextInputRootElement"],
+.st-key-auth_screen [data-testid="stTextInput"] [data-baseweb="input"] {
+    background: var(--expense-field) !important;
+    color: var(--expense-text) !important;
+    border-color: var(--expense-border) !important;
+}
+[data-testid="stApp"] :is(input,textarea) {
+    color: var(--expense-text) !important;
+    -webkit-text-fill-color: var(--expense-text) !important;
+    caret-color: var(--expense-text) !important;
+}
+[data-testid="stApp"] :is(input,textarea)::placeholder {
+    color: var(--expense-muted) !important;
+    -webkit-text-fill-color: var(--expense-muted) !important;
+    opacity: 1;
+}
+[data-testid="stApp"] input:-webkit-autofill {
+    -webkit-box-shadow: 0 0 0 1000px var(--expense-field) inset !important;
+    -webkit-text-fill-color: var(--expense-text) !important;
+    caret-color: var(--expense-text) !important;
+}
+[data-testid="stApp"] [data-testid="stTextInput"] button {
+    color: var(--expense-muted) !important;
+}
+[data-testid="stAppViewContainer"] :is(div[data-testid="stButton"],div[data-testid="stDownloadButton"],div[data-testid="stFormSubmitButton"]) button,
+[data-testid="stAppViewContainer"] [data-testid="stFileUploaderDropzone"] button {
+    background: var(--expense-button) !important;
+}
+[data-testid="stAppViewContainer"] :is(div[data-testid="stButton"],div[data-testid="stDownloadButton"],div[data-testid="stFormSubmitButton"]) button:hover {
+    background: var(--expense-button) !important;
+    filter: brightness(1.15);
+}
+[data-testid="stAppViewContainer"] .st-key-logout_btn div[data-testid="stButton"] button,
+[data-testid="stAppViewContainer"] .st-key-cookie_footer :is(.st-key-cookie_settings,.st-key-privacy_policy) div[data-testid="stButton"] button,
+[data-testid="stAppViewContainer"] .st-key-cookie_banner .st-key-cookie_actions .st-key-banner_cookie_policy div[data-testid="stButton"] button {
+    background: transparent !important;
+    color: var(--expense-muted) !important;
+}
+[data-testid="stAppViewContainer"] [role="tab"] {
+    background: var(--expense-panel) !important;
+    color: var(--expense-muted) !important;
+}
+[data-testid="stAppViewContainer"] [role="tab"][aria-selected="true"] {
+    background: var(--expense-button) !important;
+    color: white !important;
+}
+[data-testid="stApp"] :is([data-testid="stExpander"],[data-testid="stExpander"] summary,[data-testid="stChatMessage"]) {
+    background: var(--expense-panel) !important;
+    color: var(--expense-text) !important;
+    border-color: var(--expense-border) !important;
+}
+[data-testid="stApp"] [data-testid="stAlert"] {
+    background: var(--expense-notice) !important;
+    color: var(--expense-text) !important;
+}
+[data-testid="stApp"] [data-testid="stAlert"] :is(p,li) {
+    color: var(--expense-text) !important;
+}
+.st-key-cookie_banner, [role="dialog"] {
+    background: var(--expense-bg) !important;
+    color: var(--expense-text) !important;
+}
+[data-testid="stApp"] :is(input,textarea):focus-visible {
+    outline-color: var(--expense-focus) !important;
+}
+@media (max-width: 768px) {
+    .st-key-auth_screen div[data-testid="stForm"] { padding: 1.25rem 1rem !important; }
+    [data-testid="stTabs"] [role="tab"] { padding-inline: 12px !important; }
+}
+
+@media (max-width: 768px) {
+    /* iOS zooms focused fields below 16px and can retain that zoom after login.
+       Keep pinch zoom available; fix the control size instead of disabling zoom. */
+    [data-testid="stApp"] input,
+    [data-testid="stApp"] textarea,
+    [data-testid="stApp"] select,
+    .st-key-auth_screen [data-testid="stTextInput"] input,
+    .st-key-auth_screen [data-testid="stTextInput"] input:focus {
+        font-size: 16px !important;
+    }
+
+    [data-testid="stMain"] .block-container {
+        box-sizing: border-box;
+        width: 100%;
+        max-width: 100% !important;
+        padding-inline: max(1rem, env(safe-area-inset-left))
+                        max(1rem, env(safe-area-inset-right)) !important;
+    }
+
+    [data-testid="stVerticalBlock"],
+    [data-testid="stTabs"],
+    [role="tabpanel"] {
+        min-width: 0;
+    }
+
+    .header-title {
+        max-width: 100%;
+        overflow-wrap: anywhere;
+    }
+}
+
+@media (max-width: 768px) {
+    /* Stack only the dashboard header and summary; keep other widget rows intact. */
+    [data-testid="stColumn"]:has(.header-title),
+    [data-testid="stColumn"]:has(.header-user),
+    [data-testid="stColumn"]:has([data-testid="stMetric"]) {
+        flex: 1 1 100% !important;
+        width: 100% !important;
+        min-width: 100% !important;
+    }
+
+    [data-testid="stTabs"] :is([data-testid="stTabsScrollLeft"], [data-testid="stTabsScrollRight"]) {
+        top: 6px !important;
+        bottom: auto !important;
+        height: 40px !important;
+        width: 32px !important;
+        padding: 0 !important;
+        border-radius: 10px !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        background: var(--expense-bg) !important;
+        color: var(--expense-text) !important;
+    }
+}
+
+/* A dedicated mobile control keeps language options compact and accessible. */
+.st-key-language_mobile { display: none !important; }
+@media (max-width: 768px) {
+    .st-key-language_desktop { display: none !important; }
+    .st-key-language_mobile { display: flex !important; }
+    .st-key-account_heading [data-testid="stHorizontalBlock"] {
+        flex-wrap: nowrap !important;
+        align-items: center !important;
+    }
+    .st-key-account_heading [data-testid="stColumn"]:has(.header-title) {
+        flex: 1 1 0% !important;
+        width: auto !important;
+        min-width: 0 !important;
+    }
+    .st-key-account_heading [data-testid="stColumn"]:has(.st-key-language_mobile) {
+        flex: 0 0 76px !important;
+        width: 76px !important;
+        min-width: 76px !important;
+    }
+    .st-key-language_mobile [data-baseweb="select"] {
+        width: 76px !important;
+        min-width: 0 !important;
+    }
+    .st-key-account_identity { margin-top: 0 !important; }
+}
+
+@media (max-width: 768px) {
+    .st-key-language_mobile [data-baseweb="select"] > div {
+        background: #253652 !important; /* фон */
+        color: #ffffff !important;      /* текст */
+        border-color: #3b4c65 !important;
+    }
+}

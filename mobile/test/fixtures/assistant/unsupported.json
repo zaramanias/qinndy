@@ -1,0 +1,13 @@
+{
+  "schema_version": "assistant-api-v1",
+  "request_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "ok": true,
+  "status": "UNSUPPORTED_INTENT",
+  "answer": null,
+  "intent": null,
+  "resolution_status": "NOT_RUN",
+  "data": null,
+  "claims": null,
+  "warnings": [],
+  "error": null
+}

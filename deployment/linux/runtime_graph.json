@@ -1,0 +1,774 @@
+{
+  "entry": "api_app:app",
+  "target": "Linux with QINNDY_OCR_ENGINE=disabled",
+  "method": "Static AST eager+lazy local import closure, explicit conditional OCR exclusions, manually verified file resources",
+  "modules": {
+    "api_account_service": {
+      "file": "api_account_service.py",
+      "local_modules": [
+        "db",
+        "api_admission"
+      ],
+      "external_imports": [
+        "fastapi"
+      ]
+    },
+    "api_admission": {
+      "file": "api_admission.py",
+      "local_modules": [
+        "db",
+        "receipt_service"
+      ],
+      "external_imports": [
+        "fastapi"
+      ]
+    },
+    "api_app": {
+      "file": "api_app.py",
+      "local_modules": [
+        "api_account_service",
+        "api_admission",
+        "api_app_links",
+        "api_auth",
+        "api_email_routes",
+        "api_expense_assistant",
+        "api_expense_service",
+        "api_ingress",
+        "api_mobile_ocr",
+        "api_models",
+        "api_password_reset_service",
+        "api_product_assistant",
+        "api_receipt_lifecycle",
+        "api_registration_service",
+        "categories",
+        "db",
+        "email_outbox",
+        "i18n",
+        "ocr",
+        "receipt_models",
+        "receipt_service",
+        "runtime_paths"
+      ],
+      "external_imports": [
+        "fastapi"
+      ]
+    },
+    "api_app_links": {
+      "file": "api_app_links.py",
+      "local_modules": [],
+      "external_imports": [
+        "fastapi"
+      ]
+    },
+    "api_auth": {
+      "file": "api_auth.py",
+      "local_modules": [
+        "api_admission",
+        "db"
+      ],
+      "external_imports": [
+        "fastapi"
+      ]
+    },
+    "api_email_routes": {
+      "file": "api_email_routes.py",
+      "local_modules": [
+        "api_password_reset_service",
+        "api_registration_service",
+        "email_links",
+        "reset_web_page"
+      ],
+      "external_imports": [
+        "fastapi",
+        "pydantic"
+      ]
+    },
+    "api_evidence_context": {
+      "file": "api_evidence_context.py",
+      "local_modules": [
+        "api_auth",
+        "assistant_foundation",
+        "assistant_foundation.evidence_reader",
+        "assistant_foundation.expense_calculations",
+        "db",
+        "runtime_paths"
+      ],
+      "external_imports": [
+        "fastapi"
+      ]
+    },
+    "api_expense_assistant": {
+      "file": "api_expense_assistant.py",
+      "local_modules": [
+        "api_admission",
+        "api_auth",
+        "api_evidence_context",
+        "api_product_assistant",
+        "assistant_foundation",
+        "assistant_foundation.expense_assistant",
+        "assistant_foundation.expense_calculations",
+        "assistant_foundation.expense_tools",
+        "assistant_foundation.intent_provider",
+        "assistant_foundation.product_tools"
+      ],
+      "external_imports": [
+        "anyio",
+        "fastapi",
+        "pydantic"
+      ]
+    },
+    "api_expense_service": {
+      "file": "api_expense_service.py",
+      "local_modules": [
+        "categories",
+        "db"
+      ],
+      "external_imports": [
+        "pandas"
+      ]
+    },
+    "api_ingress": {
+      "file": "api_ingress.py",
+      "local_modules": [
+        "api_auth"
+      ],
+      "external_imports": [
+        "fastapi",
+        "starlette"
+      ]
+    },
+    "api_mobile_ocr": {
+      "file": "api_mobile_ocr.py",
+      "local_modules": [
+        "api_admission",
+        "api_app",
+        "api_auth",
+        "api_models",
+        "api_receipt_lifecycle",
+        "mobile_ocr",
+        "receipt_service"
+      ],
+      "external_imports": [
+        "fastapi",
+        "pydantic",
+        "starlette"
+      ]
+    },
+    "api_models": {
+      "file": "api_models.py",
+      "local_modules": [
+        "receipt_service"
+      ],
+      "external_imports": [
+        "pydantic"
+      ]
+    },
+    "api_password_reset_service": {
+      "file": "api_password_reset_service.py",
+      "local_modules": [
+        "db",
+        "email_links",
+        "email_outbox"
+      ],
+      "external_imports": []
+    },
+    "api_product_assistant": {
+      "file": "api_product_assistant.py",
+      "local_modules": [
+        "api_admission",
+        "api_auth",
+        "api_product_query_context",
+        "assistant_foundation",
+        "assistant_foundation.intent_provider",
+        "assistant_foundation.product_assistant",
+        "assistant_foundation.product_query_service",
+        "assistant_foundation.product_tools"
+      ],
+      "external_imports": [
+        "anyio",
+        "fastapi",
+        "pydantic"
+      ]
+    },
+    "api_product_query_context": {
+      "file": "api_product_query_context.py",
+      "local_modules": [
+        "api_auth",
+        "assistant_foundation",
+        "assistant_foundation.product_query_service",
+        "db"
+      ],
+      "external_imports": [
+        "fastapi"
+      ]
+    },
+    "api_receipt_lifecycle": {
+      "file": "api_receipt_lifecycle.py",
+      "local_modules": [
+        "categories",
+        "db",
+        "receipt_models",
+        "receipt_service"
+      ],
+      "external_imports": []
+    },
+    "api_registration_service": {
+      "file": "api_registration_service.py",
+      "local_modules": [
+        "db",
+        "email_links",
+        "email_outbox"
+      ],
+      "external_imports": []
+    },
+    "assistant_foundation": {
+      "file": "assistant_foundation/__init__.py",
+      "local_modules": [],
+      "external_imports": []
+    },
+    "assistant_foundation.authority_expansion": {
+      "file": "assistant_foundation/authority_expansion.py",
+      "local_modules": [
+        "assistant_foundation",
+        "assistant_foundation.literal_identity"
+      ],
+      "external_imports": []
+    },
+    "assistant_foundation.currency_policy": {
+      "file": "assistant_foundation/currency_policy.py",
+      "local_modules": [],
+      "external_imports": []
+    },
+    "assistant_foundation.evidence_models": {
+      "file": "assistant_foundation/evidence_models.py",
+      "local_modules": [],
+      "external_imports": []
+    },
+    "assistant_foundation.evidence_reader": {
+      "file": "assistant_foundation/evidence_reader.py",
+      "local_modules": [
+        "assistant_foundation",
+        "assistant_foundation.evidence_models",
+        "assistant_foundation.literal_identity",
+        "assistant_foundation.product_query",
+        "assistant_foundation.quantity_semantics",
+        "assistant_foundation.service"
+      ],
+      "external_imports": []
+    },
+    "assistant_foundation.expense_assistant": {
+      "file": "assistant_foundation/expense_assistant.py",
+      "local_modules": [
+        "assistant_foundation.currency_policy",
+        "assistant_foundation.evidence_models",
+        "assistant_foundation.evidence_reader",
+        "assistant_foundation.expense_language",
+        "assistant_foundation.expense_periods",
+        "assistant_foundation.expense_tools",
+        "assistant_foundation.intent_provider",
+        "assistant_foundation.item_assistant",
+        "assistant_foundation.product_tools",
+        "assistant_foundation.service",
+        "categories"
+      ],
+      "external_imports": [
+        "pydantic"
+      ]
+    },
+    "assistant_foundation.expense_calculations": {
+      "file": "assistant_foundation/expense_calculations.py",
+      "local_modules": [
+        "assistant_foundation.currency_policy",
+        "assistant_foundation.evidence_models",
+        "assistant_foundation.evidence_reader",
+        "assistant_foundation.service",
+        "categories"
+      ],
+      "external_imports": []
+    },
+    "assistant_foundation.expense_language": {
+      "file": "assistant_foundation/expense_language.py",
+      "local_modules": [],
+      "external_imports": []
+    },
+    "assistant_foundation.expense_periods": {
+      "file": "assistant_foundation/expense_periods.py",
+      "local_modules": [
+        "assistant_foundation",
+        "assistant_foundation.evidence_reader"
+      ],
+      "external_imports": []
+    },
+    "assistant_foundation.expense_tools": {
+      "file": "assistant_foundation/expense_tools.py",
+      "local_modules": [
+        "assistant_foundation.currency_policy",
+        "assistant_foundation.evidence_reader",
+        "assistant_foundation.expense_calculations",
+        "assistant_foundation.product_tools"
+      ],
+      "external_imports": [
+        "pydantic"
+      ]
+    },
+    "assistant_foundation.geometry_columns": {
+      "file": "assistant_foundation/geometry_columns.py",
+      "local_modules": [
+        "assistant_foundation",
+        "assistant_foundation.geometry_grouping"
+      ],
+      "external_imports": []
+    },
+    "assistant_foundation.geometry_grouping": {
+      "file": "assistant_foundation/geometry_grouping.py",
+      "local_modules": [],
+      "external_imports": []
+    },
+    "assistant_foundation.identity_integration": {
+      "file": "assistant_foundation/identity_integration.py",
+      "local_modules": [
+        "assistant_foundation",
+        "assistant_foundation.literal_identity"
+      ],
+      "external_imports": []
+    },
+    "assistant_foundation.identity_persistence": {
+      "file": "assistant_foundation/identity_persistence.py",
+      "local_modules": [
+        "assistant_foundation",
+        "assistant_foundation.literal_identity"
+      ],
+      "external_imports": []
+    },
+    "assistant_foundation.intent_provider": {
+      "file": "assistant_foundation/intent_provider.py",
+      "local_modules": [],
+      "external_imports": []
+    },
+    "assistant_foundation.item_assistant": {
+      "file": "assistant_foundation/item_assistant.py",
+      "local_modules": [
+        "assistant_foundation.currency_policy",
+        "assistant_foundation.evidence_reader",
+        "assistant_foundation.expense_language",
+        "assistant_foundation.product_matching",
+        "assistant_foundation.product_tools",
+        "assistant_foundation.query_vocabulary"
+      ],
+      "external_imports": [
+        "pydantic"
+      ]
+    },
+    "assistant_foundation.literal_identity": {
+      "file": "assistant_foundation/literal_identity.py",
+      "local_modules": [
+        "assistant_foundation",
+        "assistant_foundation.authority_expansion"
+      ],
+      "external_imports": []
+    },
+    "assistant_foundation.migrations": {
+      "file": "assistant_foundation/migrations.py",
+      "local_modules": [],
+      "external_imports": []
+    },
+    "assistant_foundation.product_assistant": {
+      "file": "assistant_foundation/product_assistant.py",
+      "local_modules": [
+        "assistant_foundation",
+        "assistant_foundation.intent_provider",
+        "assistant_foundation.product_query_service",
+        "assistant_foundation.product_tools",
+        "assistant_foundation.query_vocabulary"
+      ],
+      "external_imports": [
+        "pydantic"
+      ]
+    },
+    "assistant_foundation.product_matching": {
+      "file": "assistant_foundation/product_matching.py",
+      "local_modules": [
+        "assistant_foundation",
+        "assistant_foundation.quantities"
+      ],
+      "external_imports": []
+    },
+    "assistant_foundation.product_query": {
+      "file": "assistant_foundation/product_query.py",
+      "local_modules": [
+        "assistant_foundation",
+        "assistant_foundation.identity_integration",
+        "assistant_foundation.literal_identity",
+        "assistant_foundation.quantity_semantics"
+      ],
+      "external_imports": []
+    },
+    "assistant_foundation.product_query_service": {
+      "file": "assistant_foundation/product_query_service.py",
+      "local_modules": [
+        "assistant_foundation",
+        "assistant_foundation.literal_identity",
+        "assistant_foundation.product_query"
+      ],
+      "external_imports": []
+    },
+    "assistant_foundation.product_tools": {
+      "file": "assistant_foundation/product_tools.py",
+      "local_modules": [
+        "assistant_foundation",
+        "assistant_foundation.product_query",
+        "assistant_foundation.product_query_service"
+      ],
+      "external_imports": [
+        "pydantic"
+      ]
+    },
+    "assistant_foundation.quantities": {
+      "file": "assistant_foundation/quantities.py",
+      "local_modules": [],
+      "external_imports": []
+    },
+    "assistant_foundation.quantity_semantics": {
+      "file": "assistant_foundation/quantity_semantics.py",
+      "local_modules": [],
+      "external_imports": []
+    },
+    "assistant_foundation.query_vocabulary": {
+      "file": "assistant_foundation/query_vocabulary.py",
+      "local_modules": [],
+      "external_imports": []
+    },
+    "assistant_foundation.service": {
+      "file": "assistant_foundation/service.py",
+      "local_modules": [
+        "assistant_foundation",
+        "assistant_foundation.product_matching",
+        "assistant_foundation.quantities"
+      ],
+      "external_imports": []
+    },
+    "assistant_foundation.verification": {
+      "file": "assistant_foundation/verification.py",
+      "local_modules": [
+        "assistant_foundation",
+        "assistant_foundation.geometry_columns",
+        "assistant_foundation.product_matching",
+        "assistant_foundation.quantities",
+        "receipt_item_services",
+        "receipt_item_structure"
+      ],
+      "external_imports": []
+    },
+    "assistant_foundation.writer": {
+      "file": "assistant_foundation/writer.py",
+      "local_modules": [
+        "assistant_foundation",
+        "assistant_foundation.identity_integration",
+        "assistant_foundation.identity_persistence",
+        "assistant_foundation.migrations",
+        "assistant_foundation.quantities",
+        "assistant_foundation.service",
+        "assistant_foundation.verification",
+        "item_classifier",
+        "ocr_layout",
+        "receipt_items"
+      ],
+      "external_imports": []
+    },
+    "categories": {
+      "file": "categories.py",
+      "local_modules": [],
+      "external_imports": []
+    },
+    "category_rules": {
+      "file": "category_rules/__init__.py",
+      "local_modules": [
+        "category_rules",
+        "category_rules.common",
+        "category_rules.en",
+        "category_rules.es",
+        "category_rules.ru"
+      ],
+      "external_imports": []
+    },
+    "category_rules.common": {
+      "file": "category_rules/common.py",
+      "local_modules": [],
+      "external_imports": []
+    },
+    "category_rules.en": {
+      "file": "category_rules/en.py",
+      "local_modules": [],
+      "external_imports": []
+    },
+    "category_rules.es": {
+      "file": "category_rules/es.py",
+      "local_modules": [],
+      "external_imports": []
+    },
+    "category_rules.ru": {
+      "file": "category_rules/ru.py",
+      "local_modules": [],
+      "external_imports": []
+    },
+    "db": {
+      "file": "db.py",
+      "local_modules": [
+        "assistant_foundation",
+        "assistant_foundation.writer",
+        "categories",
+        "email_outbox",
+        "merchant_memory",
+        "receipt_identity",
+        "runtime_paths"
+      ],
+      "external_imports": [
+        "bcrypt",
+        "pandas"
+      ]
+    },
+    "email_links": {
+      "file": "email_links.py",
+      "local_modules": [
+        "db",
+        "email_outbox"
+      ],
+      "external_imports": []
+    },
+    "email_outbox": {
+      "file": "email_outbox.py",
+      "local_modules": [
+        "db",
+        "email_links",
+        "email_templates",
+        "mailer",
+        "resend_mailer"
+      ],
+      "external_imports": [
+        "cryptography"
+      ]
+    },
+    "email_templates": {
+      "file": "email_templates.py",
+      "local_modules": [],
+      "external_imports": []
+    },
+    "i18n": {
+      "file": "i18n.py",
+      "local_modules": [
+        "categories"
+      ],
+      "external_imports": []
+    },
+    "item_classifier": {
+      "file": "item_classifier.py",
+      "local_modules": [],
+      "external_imports": []
+    },
+    "mailer": {
+      "file": "mailer.py",
+      "local_modules": [
+        "email_links",
+        "email_templates",
+        "resend_mailer"
+      ],
+      "external_imports": [
+        "certifi",
+        "dotenv"
+      ]
+    },
+    "merchant_memory": {
+      "file": "merchant_memory.py",
+      "local_modules": [
+        "categories",
+        "runtime_paths"
+      ],
+      "external_imports": []
+    },
+    "merchant_parser": {
+      "file": "merchant_parser.py",
+      "local_modules": [
+        "category_rules"
+      ],
+      "external_imports": []
+    },
+    "merchant_search": {
+      "file": "merchant_search.py",
+      "local_modules": [
+        "categories",
+        "category_rules",
+        "merchant_parser",
+        "runtime_paths"
+      ],
+      "external_imports": [
+        "certifi",
+        "dotenv"
+      ]
+    },
+    "mobile_ocr": {
+      "file": "mobile_ocr.py",
+      "local_modules": [
+        "ocr_layout"
+      ],
+      "external_imports": [
+        "pydantic"
+      ]
+    },
+    "ocr": {
+      "file": "ocr.py",
+      "local_modules": [
+        "ocr_layout"
+      ],
+      "external_imports": []
+    },
+    "ocr_layout": {
+      "file": "ocr_layout.py",
+      "local_modules": [
+        "merchant_parser"
+      ],
+      "external_imports": []
+    },
+    "receipt_context": {
+      "file": "receipt_context.py",
+      "local_modules": [
+        "receipt_models"
+      ],
+      "external_imports": []
+    },
+    "receipt_identity": {
+      "file": "receipt_identity.py",
+      "local_modules": [],
+      "external_imports": []
+    },
+    "receipt_item_finance": {
+      "file": "receipt_item_finance.py",
+      "local_modules": [
+        "receipt_items"
+      ],
+      "external_imports": []
+    },
+    "receipt_item_services": {
+      "file": "receipt_item_services.py",
+      "local_modules": [],
+      "external_imports": []
+    },
+    "receipt_item_structure": {
+      "file": "receipt_item_structure.py",
+      "local_modules": [],
+      "external_imports": []
+    },
+    "receipt_items": {
+      "file": "receipt_items.py",
+      "local_modules": [
+        "receipt_item_finance",
+        "receipt_item_services",
+        "receipt_item_structure",
+        "receipt_weight_relationship"
+      ],
+      "external_imports": []
+    },
+    "receipt_models": {
+      "file": "receipt_models.py",
+      "local_modules": [],
+      "external_imports": []
+    },
+    "receipt_parser": {
+      "file": "receipt_parser.py",
+      "local_modules": [
+        "categories",
+        "merchant_parser",
+        "receipt_items",
+        "receipt_models"
+      ],
+      "external_imports": []
+    },
+    "receipt_service": {
+      "file": "receipt_service.py",
+      "local_modules": [
+        "db",
+        "merchant_memory",
+        "merchant_search",
+        "ocr",
+        "receipt_context",
+        "receipt_identity",
+        "receipt_models",
+        "receipt_parser",
+        "receipt_storage"
+      ],
+      "external_imports": []
+    },
+    "receipt_storage": {
+      "file": "receipt_storage.py",
+      "local_modules": [],
+      "external_imports": []
+    },
+    "receipt_weight_relationship": {
+      "file": "receipt_weight_relationship.py",
+      "local_modules": [
+        "receipt_item_services",
+        "receipt_item_structure"
+      ],
+      "external_imports": []
+    },
+    "resend_mailer": {
+      "file": "resend_mailer.py",
+      "local_modules": [],
+      "external_imports": [
+        "dotenv"
+      ]
+    },
+    "reset_web_page": {
+      "file": "reset_web_page.py",
+      "local_modules": [],
+      "external_imports": []
+    },
+    "runtime_paths": {
+      "file": "runtime_paths.py",
+      "local_modules": [],
+      "external_imports": []
+    }
+  },
+  "excluded_conditional_imports": [
+    {
+      "from": "ocr",
+      "to": "ocr_apple",
+      "line": 15,
+      "reason": "Linux mobile OCR uses DTO; native server OCR disabled"
+    },
+    {
+      "from": "ocr",
+      "to": "ocr_apple.ocr_apple_vision_grouped",
+      "line": 15,
+      "reason": "Linux mobile OCR uses DTO; native server OCR disabled"
+    },
+    {
+      "from": "ocr",
+      "to": "ocr_paddle",
+      "line": 19,
+      "reason": "No Linux server OCR engine enabled"
+    },
+    {
+      "from": "ocr",
+      "to": "ocr_paddle.paddle_ocr",
+      "line": 19,
+      "reason": "No Linux server OCR engine enabled"
+    },
+    {
+      "from": "i18n",
+      "to": "streamlit",
+      "line": 11,
+      "reason": "UI-only language() lazy import; API uses static category labels"
+    }
+  ],
+  "external_import_roots": [
+    "anyio",
+    "bcrypt",
+    "certifi",
+    "cryptography",
+    "dotenv",
+    "fastapi",
+    "pandas",
+    "pydantic",
+    "starlette"
+  ]
+}

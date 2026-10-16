@@ -1,0 +1,18 @@
+.app-shell {
+  min-height: 100vh;
+  background: var(--page-background);
+  background-attachment: fixed;
+  background-repeat: no-repeat;
+  background-size: cover;
+}
+
+.app-shell .container {
+  width: 100%;
+  max-width: var(--content-max-width);
+  margin-inline: auto;
+  box-sizing: border-box;
+}
+
+@media (min-width: 700px) {
+  .app-shell .container { padding-inline: var(--space-5); }
+}

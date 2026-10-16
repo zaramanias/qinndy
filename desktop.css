@@ -1,0 +1,183 @@
+/* Заголовок */
+h1 {
+    font-size: 2rem !important;
+    text-align: center !important; /* Центрирует текст */
+
+    margin-bottom: 1.5rem !important; /* Такой же отступ снизу */
+}
+
+/* Аккуратные вкладки в одну линию */
+div[data-baseweb="tab-list"] {
+    gap: 12px !important;
+    border-bottom: 2px solid rgba(128, 128, 128, 0.2) !important;
+    margin-bottom: 1.5rem !important;
+}
+
+div[data-baseweb="tab"] {
+    padding: 8px 16px !important;
+    font-size: 1rem !important;
+}
+
+/* Метрики в одну строку */
+div[data-testid="stMetric"] {
+    background-color: rgba(128, 128, 128, 0.05);
+    border: 1px solid rgba(128, 128, 128, 0.15);
+    border-radius: 8px;
+    padding: 10px 14px;
+}
+
+/* Компактные кнопки под таблицей */
+div[data-testid="stButton"] button,
+div[data-testid="stDownloadButton"] button {
+    height: 38px !important;
+    min-height: 38px !important;
+    padding: 0 14px !important;
+    font-size: 0.88rem !important;
+    border-radius: 8px !important;
+}
+
+/* 1. Заголовок слева */
+.header-title {
+    font-size: 2.1rem !important;
+    font-weight: 700 !important;
+    color: #1e293b !important;
+    line-height: 1.2 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+}
+
+/* 2. Текст приветствия сверху */
+.header-user,
+.header-user p {
+    font-size: 0.95rem !important;
+    color: #475569 !important;
+    margin: 0 0 6px 0 !important;
+    padding: 0 !important;
+    line-height: 1.2 !important;
+    text-align: right !important;
+    white-space: nowrap !important;
+}
+
+/* 3. Явная кнопка под именем */
+.st-key-logout_btn button {
+    height: 32px !important;
+    min-height: 32px !important;
+    font-size: 0.85rem !important;
+    font-weight: 500 !important;
+    padding: 0 12px !important;
+    margin: 0 !important;
+    border-radius: 6px !important;
+    border: 1px solid rgba(128, 128, 128, 0.25) !important;
+    background-color: #ffffff !important;
+    color: #334155 !important;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04) !important;
+    transition: all 0.2s ease !important;
+}
+
+.st-key-logout_btn button:hover {
+    background-color: #fee2e2 !important;
+    border-color: #fca5a5 !important;
+    color: #b91c1c !important;
+}
+
+/* Верхний отступ страницы */
+.block-container {
+    padding-top: 3.5rem !important;
+    padding-bottom: 5rem !important;
+    max-width: 95% !important;
+}
+
+/* ===================================================================== */
+/* Экран логина / регистрации — стеклянная (glassmorphism) карточка.      */
+/* Всё завёрнуто в .st-key-auth_screen (см. st.container(key="auth_screen") */
+/* в agent_app.py), поэтому стили не затрагивают формы и кнопки           */
+/* авторизованной части приложения (ручной ввод расхода и т.д.).          */
+/* ===================================================================== */
+
+.st-key-auth_screen {
+    padding: 3rem 1.5rem 3.5rem !important;
+    text-align: center;
+}
+
+.st-key-auth_screen h1 {
+    font-size: 1.6rem !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.02em;
+    color: #1e293b !important;
+    margin-bottom: 0.2rem !important;
+}
+
+.st-key-auth_screen [data-testid="stCaptionContainer"] {
+    text-align: center !important;
+    color: #64748b !important;
+    margin-bottom: 1.75rem !important;
+}
+
+/* Карточки форм (вход / регистрация / шаги восстановления) — стекло */
+.st-key-auth_screen div[data-testid="stForm"] {
+    max-width: 420px;
+    margin: 0 auto 1rem auto !important;
+    text-align: left;
+    background: rgba(255, 255, 255, 0.55) !important;
+    backdrop-filter: blur(18px) saturate(180%);
+    -webkit-backdrop-filter: blur(18px) saturate(180%);
+    border: 1px solid rgba(255, 255, 255, 0.6) !important;
+    border-radius: 22px !important;
+    padding: 2rem 1.75rem !important;
+    box-shadow: 0 10px 30px rgba(30, 41, 59, 0.10);
+}
+
+.st-key-auth_screen div[data-testid="stTextInput"] label p {
+    font-size: 0.75rem !important;
+    font-weight: 600 !important;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #64748b !important;
+}
+
+/* Кнопка отправки формы — тёмная "пилюля", как SIGN IN / CREATE PROFILE в макете */
+.st-key-auth_screen div[data-testid="stFormSubmitButton"] button {
+    border-radius: 999px !important;
+    height: var(--auth-control-height, 40px) !important;
+    min-height: var(--auth-control-height, 40px) !important;
+    background: linear-gradient(135deg, #1e293b, #0f172a) !important;
+    color: #ffffff !important;
+    border: none !important;
+    font-weight: 600 !important;
+    font-size: 0.85rem !important;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    box-shadow: 0 8px 20px rgba(15, 23, 42, 0.25) !important;
+    transition: all 0.2s ease !important;
+}
+
+.st-key-auth_screen div[data-testid="stFormSubmitButton"] button:hover {
+    background: linear-gradient(135deg, #0f172a, #020617) !important;
+    box-shadow: 0 10px 26px rgba(15, 23, 42, 0.32) !important;
+}
+
+/* Сообщения об ошибках/успехе внутри карточек — скруглённые, в тон стеклу */
+.st-key-auth_screen div[data-testid="stAlert"] {
+    border-radius: 12px !important;
+}
+
+/* Иерархия кнопок авторизации */
+.st-key-auth_screen button[kind="primary"] {
+    background: linear-gradient(135deg, #1e293b, #0f172a) !important;
+    color: #ffffff !important;
+    border: none !important;
+    box-shadow: 0 8px 20px rgba(15, 23, 42, 0.25) !important;
+}
+
+.st-key-auth_screen button[kind="secondary"] {
+    background: transparent !important;
+    color: #475569 !important;
+    border: 1px solid rgba(148, 163, 184, 0.35) !important;
+    box-shadow: none !important;
+}
+
+.st-key-auth_screen button[kind="secondary"]:hover {
+    color: #1e293b !important;
+    border-color: #94a3b8 !important;
+    background: rgba(255, 255, 255, 0.4) !important;
+}

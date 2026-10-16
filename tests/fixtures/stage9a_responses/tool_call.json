@@ -1,0 +1,32 @@
+{
+  "id": "resp_fixture_tool_call",
+  "object": "response",
+  "created_at": 1773705600,
+  "model": "gpt-5.4-mini-2026-03-17",
+  "status": "completed",
+  "error": null,
+  "incomplete_details": null,
+  "output": [
+    {
+      "id": "rs_fixture",
+      "type": "reasoning",
+      "summary": [],
+      "encrypted_content": "fixture_not_real_ciphertext"
+    },
+    {
+      "id": "fc_fixture",
+      "type": "function_call",
+      "status": "completed",
+      "call_id": "call_fixture",
+      "name": "query_product_summary",
+      "arguments": "{\"product\": \"milk\", \"start_date\": \"2026-09-01\", \"end_date\": \"2026-10-01\"}"
+    }
+  ],
+  "usage": {
+    "input_tokens": 120,
+    "output_tokens": 100,
+    "output_tokens_details": {
+      "reasoning_tokens": 50
+    }
+  }
+}

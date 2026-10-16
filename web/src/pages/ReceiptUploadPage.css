@@ -1,0 +1,15 @@
+.receipt-drop { border: 1px dashed var(--color-border); border-radius: var(--radius-control); background: var(--color-background); padding: var(--space-5); text-align: center; }
+.receipt-drop.dragging { border-color: var(--color-primary); background: var(--color-soft); }
+.receipt-drop > svg { color: var(--color-primary); }
+.receipt-drop .text-action { margin: var(--space-3) auto; }
+.receipt-preview { display: block; max-width: 100%; max-height: 240px; object-fit: contain; margin: var(--space-4) auto; border-radius: var(--radius-control); }
+.receipt-filename { overflow-wrap: anywhere; }
+.receipt-upload .expense-detail-card > .detail-save { margin-top: var(--space-4); }
+.receipt-actions { display: flex; gap: var(--space-3); flex-wrap: wrap; margin-top: var(--space-4); }
+
+.receipt-upload > .greeting,
+.receipt-upload > .expense-detail-card {
+  width: 100%;
+  max-width: 760px;
+  margin-inline: auto;
+}
