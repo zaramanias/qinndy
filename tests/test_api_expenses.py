@@ -35,7 +35,7 @@ class ApiExpensesTests(unittest.TestCase):
         response = self.get(1, '?user_id=2')
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), [{'id': self.first_id, 'date': '2026-09-21',
-                         'merchant': 'Mercadona', 'category': 'groceries', 'total': 12.5, 'filename': 'receipt.jpg'}])
+                         'merchant': 'Mercadona', 'category': 'groceries', 'total': 12.5, 'filename': 'receipt.jpg', 'currency': None, 'currency_source': None}])
         for secret in ('password_hash', 'secret-hash', 'session', 'token', self.tokens[1], 'Private Shop'):
             self.assertNotIn(secret, response.text)
         other = self.get(2, '?user_id=1')

@@ -204,7 +204,7 @@ def logout(authorization: str | None = Header(default=None)):
 def expenses(user_id: int = Depends(get_current_user_id)):
     import db
 
-    return to_expense_responses(db.get_user_expenses(user_id))
+    return to_expense_responses(db.get_user_expenses(user_id, include_currency=True))
 
 
 # Shared with the evidence reader; production persistence lives outside code.

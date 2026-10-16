@@ -158,10 +158,10 @@ def test_first_selection_with_legacy_expenses_then_conflict_and_retry(client):
     assert saved_currency() == stored
     assert client.put('/account/currency', headers=auth, json={'currency': 'PLN'}).status_code == 200
     assert saved_currency() == stored
-    # New writes also remain currency-less at this foundation stage.
+    # Later writes snapshot the account; the legacy row must stay unknown.
     db.add_expense(1, '2030-02-05', 'Another Synthetic Shop', 'home', 7, 'manual new')
     with closing(db.get_connection()) as conn:
-        assert [tuple(r) for r in conn.execute('SELECT currency,currency_source FROM expenses ORDER BY id')] == [(None, None), (None, None)]
+        assert [tuple(r) for r in conn.execute('SELECT currency,currency_source FROM expenses ORDER BY id')] == [(None, None), ('PLN', 'ACCOUNT_PRIMARY')]
         assert conn.execute('SELECT amount FROM expenses WHERE id=?', (eid,)).fetchone()[0] == 3
 
 

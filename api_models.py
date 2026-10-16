@@ -5,6 +5,8 @@ from typing import TYPE_CHECKING, Literal
 
 from pydantic import StrictBool, StrictStr, BaseModel, ConfigDict, field_validator
 
+from account_currency import ExpenseCurrencySource
+
 if TYPE_CHECKING:
     from receipt_service import ReceiptAnalysis
 
@@ -86,6 +88,8 @@ class ExpenseResponse(BaseModel):
     category: str
     total: float
     filename: str
+    currency: str | None = None
+    currency_source: ExpenseCurrencySource | None = None
 
 
 def to_expense_responses(frame) -> list[ExpenseResponse]:
@@ -93,6 +97,7 @@ def to_expense_responses(frame) -> list[ExpenseResponse]:
     return [ExpenseResponse(
         id=row["id"], date=row["Дата"], merchant=row["Организация"],
         category=row["Категория"], total=row["Сумма (€)"], filename=row["Файл"],
+        currency=row.get('currency'), currency_source=row.get('currency_source'),
     ) for row in frame.to_dict(orient="records")]
 
 

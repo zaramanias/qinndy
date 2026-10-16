@@ -62,7 +62,7 @@ class ExpenseCreateTests(unittest.TestCase):
             response = self.post()
             create.assert_called_once_with(1, **self.body, confirm_duplicate=False)
         self.assertEqual(response.status_code, 201)
-        self.assertEqual(response.json(), dict(self.body, id=response.json()['id'], filename='manual 2026-09-23'))
+        self.assertEqual(response.json(), dict(self.body, id=response.json()['id'], filename='manual 2026-09-23', currency=None, currency_source=None))
 
     def test_api_duplicate(self):
         self.assertEqual(self.post().status_code, 201)

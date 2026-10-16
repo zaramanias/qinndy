@@ -3,6 +3,7 @@ from dataclasses import dataclass
 
 import pandas as pd
 import db
+from account_currency import ExpenseCurrencySource
 
 UNSET = object()
 
@@ -27,6 +28,8 @@ class ExpenseResult:
     total: float
     date: str
     filename: str
+    currency: str | None = None
+    currency_source: ExpenseCurrencySource | None = None
 
 
 def update_api_expense(user_id, expense_id, *, merchant=UNSET, category=UNSET,
@@ -54,7 +57,7 @@ def update_api_expense(user_id, expense_id, *, merchant=UNSET, category=UNSET,
     if current is None:
         raise ExpenseNotFoundError()
     return ExpenseResult(current['id'], current['company'], current['category'],
-                         current['amount'], current['date'], current['filename'])
+                         current['amount'], current['date'], current['filename'], current['currency'], current['currency_source'])
 
 
 @dataclass(frozen=True)
@@ -139,7 +142,7 @@ def create_api_expense(user_id, *, merchant, category, total, date,
         raise ExpenseDuplicateError()
     expense_id = db.add_expense(user_id, receipt_date, company, canonical, amount, filename)
     row = db.get_user_expense(user_id, expense_id)
-    return ExpenseResult(row['id'], row['company'], row['category'], row['amount'], row['date'], row['filename'])
+    return ExpenseResult(row['id'], row['company'], row['category'], row['amount'], row['date'], row['filename'], row['currency'], row['currency_source'])
 
 
 class ReceiptImageNotFoundError(Exception):
