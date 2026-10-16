@@ -38,7 +38,7 @@ class ApiExpensePatchTests(unittest.TestCase):
             update.assert_called_once_with(1, self.eid, merchant='Mercadona')
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), {'id': self.eid, 'date': '2026-09-22', 'merchant': 'Mercadona',
-            'category': 'clothing', 'total': 12.5, 'filename': 'receipt.jpg'})
+            'category': 'clothing', 'total': 12.5, 'filename': 'receipt.jpg', 'currency': None, 'currency_source': None})
         self.assertEqual(db.get_user_expense(1, self.eid)['file_hash'], 'hash')
 
     def test_multiple_fields_custom_and_negative(self):

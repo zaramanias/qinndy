@@ -677,17 +677,23 @@ def replace_api_pending_confirmation_claim(user_id, pending_id, expected_claim_j
         return cursor.rowcount == 1
 
 
-def get_user_expenses(user_id: int) -> pd.DataFrame:
+def get_user_expenses(user_id: int, *, include_currency=False) -> pd.DataFrame:
     conn = get_connection()
-    query = """
+    # API metadata is opt-in; the legacy editable table keeps its existing columns.
+    currency_columns = ', currency, currency_source' if include_currency else ''
+    query = f"""
         SELECT id, date as "Дата", company as "Организация",
-               category as "Категория", amount as "Сумма (€)", filename as "Файл"
+               category as "Категория", amount as "Сумма (€)", filename as "Файл"{currency_columns}
         FROM expenses
         WHERE user_id = ?
         ORDER BY date DESC, id DESC
     """
     df = pd.read_sql_query(query, conn, params=(user_id,))
     conn.close()
+    if include_currency:
+        # Mixed legacy/new rows may represent SQL NULL as pandas NaN.
+        for column in ('currency', 'currency_source'):
+            df[column] = df[column].astype(object).where(df[column].notna(), None)
     df["Категория"] = df["Категория"].map(normalize_category)
     return df
 
@@ -706,6 +712,15 @@ class ExactReceiptDuplicateError(Exception):
 
 class ReceiptItemsUnavailableError(Exception):
     """OCR receipt persistence is temporarily unavailable; no expense was inserted."""
+
+
+def _expense_currency_snapshot(conn, user_id):
+    """Caller holds BEGIN IMMEDIATE. Never read OCR or relabel an existing row."""
+    from account_currency import ExpenseCurrencySource, validate_currency
+    row = conn.execute('SELECT primary_currency FROM users WHERE id=?', (user_id,)).fetchone()
+    if row is None or row[0] is None:
+        return None, None
+    return validate_currency(row[0]), ExpenseCurrencySource.ACCOUNT_PRIMARY.value
 
 
 def add_expense(user_id: int, date: str, company: str, category: str, amount: float, filename: str, file_hash=None, *, feedback=None, item_source=None, confirm_duplicate=None, receipt_identity=None):
@@ -737,7 +752,9 @@ def add_expense(user_id: int, date: str, company: str, category: str, amount: fl
             from assistant_foundation.migrations import ready
             if not ready(conn):
                 raise ReceiptItemsUnavailableError()
-        cursor = conn.execute("INSERT INTO expenses (date, company, category, amount, filename, user_id, file_hash) VALUES (?, ?, ?, ?, ?, ?, ?)", (*values, user_id, file_hash))
+        currency, currency_source = _expense_currency_snapshot(conn, user_id)
+        cursor = conn.execute("INSERT INTO expenses (date, company, category, amount, filename, user_id, file_hash, currency, currency_source) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                              (*values, user_id, file_hash, currency, currency_source))
         expense_id = cursor.lastrowid
         if receipt_identity is not None:
             import json
@@ -888,7 +905,10 @@ def sync_user_expenses(user_id, updated_df, original_df):
                 conn.execute("DELETE FROM expenses WHERE id=? AND user_id=?", (record_id, user_id))
             else:
                 conn.execute("UPDATE expenses SET date=?, company=?, category=?, amount=?, filename=? WHERE id=? AND user_id=?", (*new_values, record_id, user_id))
-        conn.executemany("INSERT INTO expenses (date, company, category, amount, filename, user_id) VALUES (?, ?, ?, ?, ?, ?)", [(*values, user_id) for values in added])
+        if added:
+            currency, currency_source = _expense_currency_snapshot(conn, user_id)
+            conn.executemany("INSERT INTO expenses (date, company, category, amount, filename, user_id, currency, currency_source) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                             [(*values, user_id, currency, currency_source) for values in added])
 
 
 def has_receipt_hash(user_id, file_hash):
