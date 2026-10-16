@@ -3,6 +3,8 @@ import re
 import unicodedata
 from difflib import SequenceMatcher
 
+from categories import CANONICAL_CATEGORIES, normalize_category
+
 
 class MerchantAmbiguity(ValueError):
     pass
@@ -44,6 +46,17 @@ def resolve_merchant(query, candidates):
     if scored and scored[0][0] >= .88 and (len(scored)==1 or scored[0][0]-scored[1][0] >= .12):
         return scored[0][1]
     raise MerchantAmbiguity('merchant_not_unique_or_not_found')
+
+
+# Query-only forms absent from canonical display/legacy labels. Exact whole
+# phrases only: category words inside a product name are not category authority.
+_CATEGORY_QUERY_ALIASES = {
+    'еда': 'groceries',
+    'еду': 'groceries',
+    'продукты': 'groceries',
+    'одежду': 'clothing',
+    'транспорт': 'transport',
+}
 
 
 def simple_selection(text):
@@ -88,10 +101,13 @@ def simple_selection(text):
     else:
         m = re.fullmatch(r'сколько (?:я )?потратил(?:а)? на (.+?)(?: в (.+))?',rest)
         if m:
-            # Category phrases use the existing canonical classifier fallback.
-            if m[1] in ('продукты','одежду','транспорт','товары для дома'):
-                return None
-            base.update(intent='ITEM_SPEND',tool='receipt_items',item_phrase=m[1],merchant_phrase=m[2])
+            phrase = m[1]
+            category = normalize_category(phrase)
+            category = _CATEGORY_QUERY_ALIASES.get(' '.join(phrase.split()), category)
+            if category in CANONICAL_CATEGORIES:
+                base.update(category=category, category_phrase=phrase, merchant_phrase=m[2])
+            else:
+                base.update(intent='ITEM_SPEND',tool='receipt_items',item_phrase=phrase,merchant_phrase=m[2])
         else:
             m = re.fullmatch(r'(сколько раз|где) (?:я )?покупал(?:а)? (.+?)(?: в (.+))?',rest)
             if m:

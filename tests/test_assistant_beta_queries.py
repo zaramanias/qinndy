@@ -10,7 +10,7 @@ from assistant_foundation.evidence_reader import EvidenceReader
 from assistant_foundation.evidence_models import FieldEvidence
 from assistant_foundation.expense_calculations import ExpenseCalculations
 from assistant_foundation.expense_assistant import ExpenseAssistant
-from assistant_foundation.expense_language import resolve_merchant, MerchantAmbiguity
+from assistant_foundation.expense_language import resolve_merchant, MerchantAmbiguity, simple_selection
 from tests.test_expense_assistant_mvp import payload
 
 
@@ -330,3 +330,52 @@ def test_item_snapshot_rejects_instead_of_summing_partial_page(path):
 def test_llm_cannot_omit_explicit_month_and_use_default(path):
     r,_=ask(path,'Молоко сколько покупал в сентябре?',responses=[payload(intent='ITEM_QUANTITY',tool='receipt_items',item_phrase='Молоко',first_period=None)])
     assert r['status']=='CLARIFICATION_REQUIRED' and r['data'] is None
+
+
+@pytest.mark.parametrize('phrase,category', [
+    ('еду', 'groceries'),
+    ('еда', 'groceries'),
+    ('ЕДУ', 'groceries'),
+    ('продукты', 'groceries'),
+    ('Продукты / Супермаркет', 'groceries'),
+    ('Кафе и рестораны', 'restaurants'),
+    ('одежду', 'clothing'),
+    ('транспорт', 'transport'),
+    ('товары для дома', 'home'),
+    ('Спорт', 'sports'),
+])
+def test_explicit_category_spend_uses_expenses_without_provider(path, phrase, category):
+    with sqlite3.connect(path) as c:
+        c.execute('INSERT INTO expenses VALUES(?,?,?,?,?,?,?)',
+                  (6, 7, '2026-10-12', 'SYNTHETIC SHOP', category, 12.25, 'manual expense'))
+        other = 'restaurants' if category != 'restaurants' else 'home'
+        c.execute('INSERT INTO expenses VALUES(?,?,?,?,?,?,?)',
+                  (7, 7, '2026-10-12', 'OTHER SYNTHETIC SHOP', other, 888, 'manual expense'))
+    r, provider = ask(path, f'Сколько я потратил на {phrase} в этом месяце?')
+    assert r['status'] == 'ANSWERED', r
+    assert r['tool'] == 'spend_summary'
+    assert r['data']['filters']['category'] == category
+    assert r['data']['totals'][0]['value'] == ('57.69' if category == 'groceries' else '12.25')
+    assert r['data']['coverage']['expense_count'] == (4 if category == 'groceries' else 1)
+    assert 'DEFAULT_CURRENT_MONTH' not in r['warnings']
+    provider.interpret.assert_not_called()
+
+
+def test_category_spend_preserves_merchant_and_requires_period(path):
+    r, provider = ask(path, 'Сколько я потратила на еду в меркадоне в этом месяце?')
+    assert r['status'] == 'ANSWERED', r
+    assert r['data']['filters']['category'] == 'groceries'
+    assert r['data']['filters']['merchant'] == 'mercadona'
+    assert r['data']['totals'][0]['value'] == '40.97'
+    provider.interpret.assert_not_called()
+    r, provider = ask(path, 'Сколько я потратил на еду?')
+    assert r['status'] == 'CLARIFICATION_REQUIRED' and r['data'] is None
+    provider.interpret.assert_not_called()
+
+
+@pytest.mark.parametrize('phrase', ['молоко', 'огурцы', 'еда для кошек', 'продукты для уборки'])
+def test_whole_item_phrase_is_not_an_expense_category(phrase):
+    r = simple_selection(f'Сколько я потратил на {phrase}?')
+    assert r['intent'] == 'ITEM_SPEND' and r['tool'] == 'receipt_items'
+    assert r['item_phrase'] == phrase
+    assert r['category'] is None and r['category_phrase'] is None
