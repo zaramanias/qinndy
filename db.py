@@ -139,6 +139,12 @@ def init_db():
             except sqlite3.OperationalError:
                 pass  # колонка уже существует
 
+        # Additive account preferences: existing accounts remain unselected.
+        user_columns = {row[1] for row in cursor.execute("PRAGMA table_info(users)")}
+        for name in ('primary_currency', 'currency_selected_at'):
+            if name not in user_columns:
+                cursor.execute(f"ALTER TABLE users ADD COLUMN {name} TEXT")
+
         cursor.execute("""
         CREATE TABLE IF NOT EXISTS password_reset_codes (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -207,7 +213,7 @@ def init_db():
         if "file_hash" not in expense_columns:
             cursor.execute("ALTER TABLE expenses ADD COLUMN file_hash TEXT")
         # Nullable additive receipt metadata; legacy rows remain NULL.
-        for name in ('transaction_time', 'receipt_number', 'receipt_identity_json'):
+        for name in ('transaction_time', 'receipt_number', 'receipt_identity_json', 'currency', 'currency_source'):
             if name not in expense_columns:
                 cursor.execute(f"ALTER TABLE expenses ADD COLUMN {name} TEXT")
         cursor.execute("CREATE UNIQUE INDEX IF NOT EXISTS expenses_file_hash ON expenses(user_id, file_hash) WHERE file_hash IS NOT NULL")
@@ -311,11 +317,45 @@ def authenticate(username, password):
         return dict(user)
     return None
 
+def _account_user(conn, user_id):
+    row = conn.execute("""SELECT id, email, name, primary_currency,
+        primary_currency IS NULL AS currency_selection_required,
+        NOT EXISTS(SELECT 1 FROM expenses WHERE user_id=users.id) AS currency_change_allowed
+        FROM users WHERE id=?""", (user_id,)).fetchone()
+    if row is None:
+        return None
+    return {**dict(row), 'currency_selection_required': bool(row['currency_selection_required']),
+            'currency_change_allowed': bool(row['currency_change_allowed'])}
+
+
 def get_user_by_id(user_id: int):
-    """Return only public user fields, or None if the user no longer exists."""
+    """Return only public account fields, or None if the user no longer exists."""
     with closing(get_connection()) as conn:
-        row = conn.execute("SELECT id, email, name FROM users WHERE id=?", (user_id,)).fetchone()
-    return dict(row) if row is not None else None
+        return _account_user(conn, user_id)
+
+
+class AccountCurrencyConflictError(Exception):
+    pass
+
+
+def set_account_currency(user_id: int, currency: str):
+    """First selection and same-value retries always allowed; no expense relabeling.
+
+    currency_change_allowed describes changing to another value, not retrying.
+    The write lock serializes the decision with expense creation/deletion.
+    """
+    from account_currency import validate_currency
+    currency = validate_currency(currency)
+    with closing(get_connection()) as conn, conn:
+        conn.execute('BEGIN IMMEDIATE')
+        user = _account_user(conn, user_id)
+        if user is None or user['primary_currency'] == currency:
+            return user
+        if user['primary_currency'] is not None and not user['currency_change_allowed']:
+            raise AccountCurrencyConflictError()
+        conn.execute('UPDATE users SET primary_currency=?, currency_selected_at=? WHERE id=?',
+                     (currency, datetime.now(timezone.utc).isoformat(), user_id))
+        return _account_user(conn, user_id)
 
 
 def authenticate_api_email_credentials(email: str, password: str):

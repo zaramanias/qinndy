@@ -12,7 +12,7 @@ from api_models import ExpenseResponse, to_expense_responses, PreparedReceiptRes
 from api_models import ConfirmReceiptRequest, ConfirmReceiptResponse
 from api_models import UpdateExpenseRequest
 from api_models import DeleteExpenseResponse
-from api_models import CreateExpenseRequest
+from api_models import CreateExpenseRequest, SetAccountCurrencyRequest
 from api_models import CategoryMetadata
 from api_models import (PasswordResetStartRequest, PasswordResetStartResponse,
                         PasswordResetVerifyRequest, PasswordResetVerifyResponse)
@@ -168,6 +168,24 @@ def current_user(user_id: int = Depends(get_current_user_id)):
     user = db.get_user_by_id(user_id)
     if user is None:
         raise HTTPException(status_code=401, detail="Invalid or expired authentication",
+                            headers={"WWW-Authenticate": "Bearer"})
+    return CurrentUserResponse(**user)
+
+
+@app.put("/account/currency", response_model=CurrentUserResponse)
+def set_account_currency(request: SetAccountCurrencyRequest,
+                         user_id: int = Depends(get_current_user_id)):
+    import db
+
+    try:
+        user = db.set_account_currency(user_id, request.currency)
+    except db.AccountCurrencyConflictError:
+        raise HTTPException(409, detail="Currency cannot be changed while expenses exist") from None
+    except Exception:
+        raise HTTPException(503, detail="Account settings temporarily unavailable",
+                            headers={"Retry-After": "5"}) from None
+    if user is None:
+        raise HTTPException(401, detail="Invalid or expired authentication",
                             headers={"WWW-Authenticate": "Bearer"})
     return CurrentUserResponse(**user)
 

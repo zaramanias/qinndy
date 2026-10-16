@@ -44,7 +44,7 @@ class OpportunisticCleanupTests(fixtures.ApiPrepareTests):
     def test_other_endpoints_and_unauthorized_requests_do_not_cleanup(self):
         with patch('api_receipt_lifecycle.cleanup_expired_api_pending_receipts') as cleanup:
             self.assertEqual(self.client.get('/health').status_code, 200)
-            with patch('db.get_user_by_id', return_value={'id': 7, 'email': 'a@example.com', 'name': 'Test'}):
+            with patch('db.get_user_by_id', return_value={'id': 7, 'email': 'a@example.com', 'name': 'Test', 'primary_currency': None, 'currency_selection_required': True, 'currency_change_allowed': True}):
                 self.assertEqual(self.client.get('/auth/me', headers=self.headers).status_code, 200)
             self.assertEqual(self.client.get('/expenses', headers=self.headers).status_code, 200)
             self.assertTrue(db.register_user('Login Test', 'test-password', 'login@example.com')[0])

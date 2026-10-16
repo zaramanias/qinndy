@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Literal
 
-from pydantic import StrictBool, BaseModel, ConfigDict
+from pydantic import StrictBool, StrictStr, BaseModel, ConfigDict, field_validator
 
 if TYPE_CHECKING:
     from receipt_service import ReceiptAnalysis
@@ -61,6 +61,22 @@ class CurrentUserResponse(BaseModel):
     id: int
     email: str
     name: str | None
+    primary_currency: str | None
+    currency_selection_required: bool
+    # A different selection is allowed only without expenses. Initial selection
+    # and same-value PUT retries remain allowed even when this is false.
+    currency_change_allowed: bool
+
+
+class SetAccountCurrencyRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    currency: StrictStr
+
+    @field_validator('currency')
+    @classmethod
+    def supported_currency(cls, value):
+        from account_currency import validate_currency
+        return validate_currency(value)
 
 
 class ExpenseResponse(BaseModel):
