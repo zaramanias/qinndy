@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import 'receipt_training_export_screen.dart';
+import '../account/currencies.dart';
 import '../assistant/assistant_reply.dart';
 import 'assistant_screen.dart';
 import '../widgets/qinndy_header.dart';
@@ -23,6 +24,7 @@ class ExpensesScreen extends StatefulWidget {
   final CurrentUser? user;
   final VoidCallback? onLogout;
   final Future<void> Function()? onDeleteAccount;
+  final Future<void> Function()? onChangeCurrency;
   final bool authBusy;
   final String? authError;
   final ReceiptImageService? imageService;
@@ -35,6 +37,7 @@ class ExpensesScreen extends StatefulWidget {
     this.askAssistant,
     this.onLogout,
     this.onDeleteAccount,
+    this.onChangeCurrency,
     this.authBusy = false,
     this.authError,
     this.imageService,
@@ -304,6 +307,20 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                 widget.user?.email ?? '',
                 style: const TextStyle(color: homeMuted),
               ),
+              const SizedBox(height: 16),
+              const Text('Основная валюта'),
+              Text(currencyLabel(widget.user?.primaryCurrency)),
+              if (widget.user?.currencyChangeAllowed == true &&
+                  widget.onChangeCurrency != null)
+                TextButton(
+                  onPressed: widget.authBusy
+                      ? null
+                      : () {
+                          Navigator.of(context).pop();
+                          widget.onChangeCurrency!();
+                        },
+                  child: const Text('Изменить валюту'),
+                ),
               if (widget.authError != null) Text(widget.authError!),
               if (widget.onDeleteAccount != null)
                 TextButton(

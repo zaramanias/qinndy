@@ -78,7 +78,7 @@ void main() {
             }
             if (r.url.path == '/auth/me') {
               return http.Response(
-                '{"id":1,"email":"a@example.com","name":"Alice"}',
+                '{"id":1,"email":"a@example.com","name":"Alice","primary_currency":"EUR","currency_selection_required":false,"currency_change_allowed":false}',
                 200,
               );
             }
@@ -162,7 +162,7 @@ void main() {
             return deleted
                 ? http.Response('{}', 401)
                 : http.Response(
-                    '{"id":1,"email":"a@example.com","name":"Alice"}',
+                    '{"id":1,"email":"a@example.com","name":"Alice","primary_currency":"EUR","currency_selection_required":false,"currency_change_allowed":false}',
                     200,
                   );
           }

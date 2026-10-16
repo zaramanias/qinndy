@@ -13,6 +13,7 @@ import '../config/api_config.dart';
 
 import '../receipts/receipt_image_service.dart';
 import 'expenses_screen.dart';
+import 'currency_selection_screen.dart';
 import 'registration_screen.dart';
 import 'password_reset_screen.dart';
 
@@ -195,13 +196,43 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
+  Future<void> _changeCurrency() async {
+    final updated = await Navigator.of(context).push<CurrentUser>(
+      MaterialPageRoute(
+        builder: (_) => CurrencySelectionScreen(
+          client: widget.client,
+          token: _token!,
+          user: _user!,
+          mandatory: false,
+          onSaved: (user) => Navigator.of(context).pop(user),
+          onUnauthorized: () async {
+            Navigator.of(context).pop();
+            await _run(_clear);
+          },
+        ),
+      ),
+    );
+    if (mounted && updated != null) setState(() => _user = updated);
+  }
+
   @override
-  Widget build(BuildContext context) => _user != null
+  Widget build(BuildContext context) =>
+      _user != null && _user!.needsCurrencySelection
+      ? CurrencySelectionScreen(
+          key: ValueKey('currency-${_user!.id}'),
+          client: widget.client,
+          token: _token!,
+          user: _user!,
+          onSaved: (user) => setState(() => _user = user),
+          onUnauthorized: () => _run(_clear),
+        )
+      : _user != null
       ? ExpensesScreen(
           key: ValueKey(_user!.id),
           user: _user,
           onLogout: _logout,
           onDeleteAccount: _deleteAccount,
+          onChangeCurrency: _changeCurrency,
           authBusy: _busy,
           authError: _error,
           imageService: widget.imageService,

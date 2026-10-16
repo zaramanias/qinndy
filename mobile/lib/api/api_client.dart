@@ -111,6 +111,7 @@ class ApiClient {
     Map<String, dynamic>? body,
     bool post = false,
     bool patch = false,
+    bool put = false,
     bool delete = false,
     int successStatus = 200,
     Duration? requestTimeout,
@@ -118,12 +119,14 @@ class ApiClient {
     final uri = config.endpoint(path);
     try {
       final headers = <String, String>{
-        if (post || patch) 'Content-Type': 'application/json',
+        if (post || patch || put) 'Content-Type': 'application/json',
         if (token != null) 'Authorization': 'Bearer $token',
       };
       final response =
           await (delete
                   ? _http.delete(uri, headers: headers)
+                  : put
+                  ? _http.put(uri, headers: headers, body: jsonEncode(body))
                   : patch
                   ? _http.patch(uri, headers: headers, body: jsonEncode(body))
                   : post
@@ -157,6 +160,11 @@ class ApiClient {
       }
       if ((patch || delete) && response.statusCode == 404) {
         throw const ExpenseNotFoundException();
+      }
+      if (path == 'account/currency' && response.statusCode == 409) {
+        throw const ApiException(
+          'Валюту нельзя изменить после добавления расходов.',
+        );
       }
       if (path == 'auth/account' && response.statusCode == 409) {
         throw const ApiException(
@@ -399,16 +407,17 @@ class ApiClient {
   }
 
   Future<CurrentUser> getMe(String token) async {
-    final data = await _request('auth/me', token: token);
-    if (data['id'] is! int ||
-        data['email'] is! String ||
-        (data['name'] != null && data['name'] is! String)) {
-      throw const ResponseException();
-    }
-    return CurrentUser(
-      data['id'] as int,
-      data['email'] as String,
-      data['name'] as String?,
+    return CurrentUser.fromJson(await _request('auth/me', token: token));
+  }
+
+  Future<CurrentUser> setAccountCurrency(String token, String currency) async {
+    return CurrentUser.fromJson(
+      await _requestJson(
+        'account/currency',
+        token: token,
+        put: true,
+        body: {'currency': currency},
+      ),
     );
   }
 
@@ -538,7 +547,46 @@ class CurrentUser {
   final int id;
   final String email;
   final String? name;
-  const CurrentUser(this.id, this.email, this.name);
+  final String? primaryCurrency;
+  final bool currencySelectionRequired;
+  final bool currencyChangeAllowed;
+  const CurrentUser(
+    this.id,
+    this.email,
+    this.name, {
+    this.primaryCurrency,
+    this.currencySelectionRequired = true,
+    this.currencyChangeAllowed = false,
+  });
+  bool get needsCurrencySelection =>
+      currencySelectionRequired || primaryCurrency == null;
+
+  factory CurrentUser.fromJson(dynamic data) {
+    if (data is! Map<String, dynamic> ||
+        data['id'] is! int ||
+        data['email'] is! String ||
+        (data['name'] != null && data['name'] is! String) ||
+        (data['primary_currency'] != null &&
+            (data['primary_currency'] is! String ||
+                !RegExp(r'^[A-Z]{3}$')
+                    .hasMatch(data['primary_currency'] as String))) ||
+        (data.containsKey('currency_selection_required') &&
+            data['currency_selection_required'] is! bool) ||
+        (data.containsKey('currency_change_allowed') &&
+            data['currency_change_allowed'] is! bool)) {
+      throw const ResponseException();
+    }
+    final currency = data['primary_currency'] as String?;
+    return CurrentUser(
+      data['id'] as int,
+      data['email'] as String,
+      data['name'] as String?,
+      primaryCurrency: currency,
+      currencySelectionRequired:
+          data['currency_selection_required'] as bool? ?? (currency == null),
+      currencyChangeAllowed: data['currency_change_allowed'] as bool? ?? false,
+    );
+  }
 }
 
 class AuthException extends ApiException {
@@ -609,14 +657,16 @@ class Expense {
   final int id;
   final String date, merchant, category, filename;
   final double total;
+  final String? currency;
   const Expense(
     this.id,
     this.date,
     this.merchant,
     this.category,
     this.total,
-    this.filename,
-  );
+    this.filename, {
+    this.currency,
+  });
   factory Expense.fromJson(dynamic data) {
     if (data is! Map<String, dynamic> ||
         data['id'] is! int ||
@@ -624,6 +674,7 @@ class Expense {
         data['merchant'] is! String ||
         data['category'] is! String ||
         data['filename'] is! String ||
+        (data['currency'] != null && data['currency'] is! String) ||
         data['total'] is! num ||
         !(data['total'] as num).isFinite) {
       throw const ResponseException();
@@ -635,6 +686,7 @@ class Expense {
       data['category'] as String,
       (data['total'] as num).toDouble(),
       data['filename'] as String,
+      currency: data['currency'] as String?,
     );
   }
 }

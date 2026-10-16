@@ -336,7 +336,7 @@ void main() {
       final c = client((r) async {
         if (r.url.path == '/auth/me') {
           return http.Response(
-            '{"id":1,"email":"test@example.com","name":"Test"}',
+            '{"id":1,"email":"test@example.com","name":"Test","primary_currency":"EUR","currency_selection_required":false,"currency_change_allowed":false}',
             200,
           );
         }

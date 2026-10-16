@@ -31,7 +31,7 @@ ApiClient api(Future<http.Response> Function(http.Request) handler) =>
       client: MockClient(handler),
     );
 http.Response me() =>
-    http.Response('{"id":1,"email":"a@example.com","name":"Alice"}', 200);
+    http.Response('{"id":1,"email":"a@example.com","name":"Alice","primary_currency":"EUR","currency_selection_required":false,"currency_change_allowed":false}', 200);
 void main() {
   test('login parses token, JSON and Bearer requests', () async {
     final client = api((r) async {
