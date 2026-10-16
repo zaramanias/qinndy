@@ -59,6 +59,32 @@ _CATEGORY_QUERY_ALIASES = {
 }
 
 
+# Requested units are question controls, not item labels or verified quantities.
+# No package-size parsing or conversion is authorized by these words.
+_MEASUREMENT_UNIT = (
+    r'(?:мл|л|кг|г|ml|l|kg|g|'
+    r'(?:милли)?литр(?:а|ов|ы|ах|ами)?|(?:кило)?грамм(?:а|ов|ы|ах|ами)?|'
+    r'(?:milli)?lit(?:er|re)s?|(?:kilo)?grams?|(?:mili)?litros?|(?:kilo)?gramos?)'
+)
+
+
+def requests_measurement(text):
+    """Explicit volume/mass questions only; sizes/frequency/pack counts stay data."""
+    head = r'(?:сколько|how\s+(?:many|much)|cu[aá]nt[oa]s?)'
+    direct = rf'(?<!\w){head}\s+(?:(?:я\s+)?купил(?:а)?\s+)?{_MEASUREMENT_UNIT}(?!\w)'
+    if re.search(direct, text, re.I):
+        return True
+    # Also recognize "сколько молока ... в литрах", without treating a
+    # frequency/spend/package question or a printed "1 л" size as this control.
+    quantity_head = (
+        r'(?<!\w)(?:сколько\s+(?!(?:раз|упаков\w*|пач\w*|бутыл\w*|пакет\w*|'
+        r'(?:я\s+)?потрат\w*)\b)|how\s+(?:much|many)\s+(?!(?:times|packs?|packages?|bottles?)\b)|'
+        r'cu[aá]nt[oa]s?\s+(?!(?:veces|paquetes?|botellas?)\b))'
+    )
+    return bool(re.search(quantity_head, text, re.I) and re.search(
+        rf'(?<!\w)(?:в|in|en)\s+{_MEASUREMENT_UNIT}(?!\w)', text, re.I))
+
+
 def simple_selection(text):
     """Only exact small RU grammar; any unexplained text goes to strict LLM fallback."""
     t = text.strip().lower().rstrip('?.!')
