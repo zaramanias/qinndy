@@ -20,7 +20,6 @@ jobs:
     timeout-minutes: 20
     env:
       QINNDY_OCR_ENGINE: disabled
-      QINNDY_DATA_DIR: ${{ runner.temp }}/qinndy-tests
       OPENAI_API_KEY: ''
       BRAVE_SEARCH_API_KEY: ''
       RESEND_API_KEY: ''
@@ -40,6 +39,8 @@ jobs:
             pytest==9.1.1 streamlit==1.63.0 pillow==12.3.0
           python -m pip check
       - name: Run ordinary Python tests
+        env:
+          QINNDY_DATA_DIR: ${{ runner.temp }}/qinndy-tests
         # No --private-corpus: conftest excludes historical private evaluation.
         run: python -m pytest tests
 
