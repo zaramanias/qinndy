@@ -104,7 +104,7 @@ void main() {
         }
         if (r.url.path == '/auth/me') {
           return http.Response(
-            '{"id":1,"email":"a@example.com","name":"Alice"}',
+            '{"id":1,"email":"a@example.com","name":"Alice","primary_currency":"EUR","currency_selection_required":false,"currency_change_allowed":false}',
             200,
           );
         }
@@ -162,7 +162,7 @@ void main() {
         expect(find.text('Повторить'), findsOneWidget);
       } else {
         expect(find.text('Mercadona'), findsOneWidget);
-        expect(find.text('€12,50'), findsOneWidget);
+        expect(find.text('12,50 —'), findsOneWidget);
         expect(
           find.textContaining(
             mode == 'categories failure' || mode == 'missing label'

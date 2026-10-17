@@ -173,7 +173,7 @@ void main() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (_) async=>payload()..['engine']='ml-kit'..['platform']='android');
     var uploads=0;
     final client=api((r) async {
-      if(r.url.path=='/auth/me')return http.Response('{"id":1,"email":"test@example.test","name":"Test"}',200);
+      if(r.url.path=='/auth/me')return http.Response('{"id":1,"email":"test@example.test","name":"Test","primary_currency":"EUR","currency_selection_required":false,"currency_change_allowed":false}',200);
       if(r.url.path=='/categories')return http.Response('[]',200);
       if(r.url.path=='/expenses'||r.url.path=='/receipts/pending')return http.Response('[]',200);
       expect(r.url.path,'/receipts/prepare-ocr');uploads++;

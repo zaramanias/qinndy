@@ -157,7 +157,7 @@ class HomeExpenseRow extends StatelessWidget {
             ),
             const SizedBox(width: 8),
             Text(
-              homeMoney(expense.total),
+              '${formatExpenseEuros(expense.total).replaceAll(' €', '')} ${expense.currency ?? '—'}',
               style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
             ),
           ],
