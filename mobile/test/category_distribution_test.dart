@@ -21,6 +21,7 @@ void main() {
           home: Scaffold(
             body: SingleChildScrollView(
               child: CategoryDistribution(
+                currency: 'EUR',
                 categories: categories,
                 monthlyTotal: 100,
                 label: (id) => id,
@@ -56,6 +57,7 @@ void main() {
         MaterialApp(
           home: Scaffold(
             body: CategoryDistribution(
+              currency: 'EUR',
               categories: categories.take(count).toList(),
               monthlyTotal: 100,
               label: (id) => id,
@@ -76,7 +78,15 @@ void main() {
           expenses: [
             for (final month in ['08', '09'])
               for (var i = 0; i < 5; i++)
-                Expense(i, '2026-$month-01', 'Shop $i', 'category$i', 20, ''),
+                Expense(
+                  i,
+                  '2026-$month-01',
+                  'Shop $i',
+                  'category$i',
+                  20,
+                  '',
+                  currency: 'EUR',
+                ),
           ],
           categories: const [],
         ),

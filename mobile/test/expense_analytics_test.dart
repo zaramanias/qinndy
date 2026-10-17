@@ -3,7 +3,7 @@ import 'package:docagent_mobile/api/api_client.dart';
 import 'package:docagent_mobile/analytics/expense_analytics.dart';
 
 Expense e(int id, String date, double total, [String category = 'food']) =>
-    Expense(id, date, 'Shop $id', category, total, '');
+    Expense(id, date, 'Shop $id', category, total, '', currency: 'EUR');
 void main() {
   test('calendar boundaries, totals, groups, percentages and no mutation', () {
     final rows = [
@@ -53,7 +53,7 @@ void main() {
     final empty = ExpenseAnalytics.forMonth([], 2026, 9);
     expect(empty.count, 0);
     expect(empty.categories, isEmpty);
-    expect(formatExpenseEuros(1245.5), '1 245,50 €');
-    expect(formatExpenseEuros(-12.5), '-12,50 €');
+    expect(formatExpenseAmount(1245.5, 'EUR'), '1 245,50 EUR');
+    expect(formatExpenseAmount(-12.5, 'EUR'), '-12,50 EUR');
   });
 }

@@ -9,18 +9,20 @@ import 'home_dashboard.dart';
 /// Presents the existing absolute-value ranking; all amounts remain signed.
 class LargestExpensesSummary extends StatelessWidget {
   final List<Expense> expenses;
-  final double monthlyTotal;
+  final double? monthlyTotal;
+  final String? currency;
   final String Function(String) categoryLabel;
 
   const LargestExpensesSummary({
     super.key,
     required this.expenses,
     required this.monthlyTotal,
+    this.currency,
     required this.categoryLabel,
   });
 
   String _percentage(double amount) {
-    final value = (amount / monthlyTotal * 100).toStringAsFixed(1);
+    final value = (amount / monthlyTotal! * 100).toStringAsFixed(1);
     return '${value.endsWith('.0') ? value.substring(0, value.length - 2) : value.replaceAll('.', ',')}%';
   }
 
@@ -32,6 +34,11 @@ class LargestExpensesSummary extends StatelessWidget {
     final top = expenses.take(5).toList();
     if (top.isEmpty) return const SizedBox.shrink();
     final hero = top.first;
+    final comparable =
+        currency != null &&
+        monthlyTotal != null &&
+        monthlyTotal! > 0 &&
+        expenses.every((e) => e.currency == currency);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -42,9 +49,12 @@ class LargestExpensesSummary extends StatelessWidget {
             children: [
               CategoryBadge(hero.category),
               const SizedBox(height: 12),
-              const Text(
-                'Самая крупная трата',
-                style: TextStyle(color: homeMuted),
+              Text(
+                currency != null &&
+                        expenses.every((e) => e.currency == currency)
+                    ? 'Самая крупная трата'
+                    : 'Расход',
+                style: const TextStyle(color: homeMuted),
               ),
               const SizedBox(height: 16),
               Text(
@@ -62,7 +72,7 @@ class LargestExpensesSummary extends StatelessWidget {
                 fit: BoxFit.scaleDown,
                 alignment: Alignment.centerLeft,
                 child: Text(
-                  formatExpenseEuros(hero.total),
+                  formatExpenseAmount(hero.total, hero.currency),
                   style: const TextStyle(
                     fontSize: 36,
                     fontWeight: FontWeight.w800,
@@ -72,7 +82,7 @@ class LargestExpensesSummary extends StatelessWidget {
               ),
               const SizedBox(height: 12),
               Text(_details(hero), style: const TextStyle(color: homeMuted)),
-              if (monthlyTotal > 0) ...[
+              if (comparable) ...[
                 const SizedBox(height: 12),
                 Text(
                   '${_percentage(hero.total)} расходов месяца',
@@ -132,14 +142,17 @@ class LargestExpensesSummary extends StatelessWidget {
                             FittedBox(
                               fit: BoxFit.scaleDown,
                               child: Text(
-                                formatExpenseEuros(top[i].total),
+                                formatExpenseAmount(
+                                  top[i].total,
+                                  top[i].currency,
+                                ),
                                 style: const TextStyle(
                                   fontWeight: FontWeight.w700,
                                   color: homeInk,
                                 ),
                               ),
                             ),
-                            if (monthlyTotal > 0) ...[
+                            if (comparable) ...[
                               const SizedBox(height: 6),
                               Text(
                                 _percentage(top[i].total),
@@ -159,7 +172,7 @@ class LargestExpensesSummary extends StatelessWidget {
             ),
           ),
         ],
-        if (monthlyTotal > 0)
+        if (comparable)
           Padding(
             padding: const EdgeInsets.fromLTRB(4, 16, 4, 0),
             child: Text(

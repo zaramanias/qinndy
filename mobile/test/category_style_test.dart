@@ -13,7 +13,15 @@ void main() {
         MaterialApp(
           home: Scaffold(
             body: HomeExpenseRow(
-              expense: Expense(1, '2026-09-01', 'Shop', id, 12, ''),
+              expense: Expense(
+                1,
+                '2026-09-01',
+                'Shop',
+                id,
+                12,
+                '',
+                currency: 'EUR',
+              ),
               label: id,
               onTap: () {},
             ),
@@ -31,6 +39,7 @@ void main() {
       MaterialApp(
         home: Scaffold(
           body: CategoryDistribution(
+            currency: 'EUR',
             categories: const [CategoryExpenses('other', 0, 1, 0)],
             monthlyTotal: 1,
             label: (id) => id,
@@ -68,6 +77,7 @@ void main() {
         MaterialApp(
           home: Scaffold(
             body: CategoryDistribution(
+              currency: 'EUR',
               categories: categories,
               monthlyTotal: 80,
               label: (id) => id,
@@ -103,6 +113,7 @@ void main() {
         MaterialApp(
           home: Scaffold(
             body: CategoryDistribution(
+              currency: 'EUR',
               categories: categories,
               monthlyTotal: total,
               label: (id) => id,

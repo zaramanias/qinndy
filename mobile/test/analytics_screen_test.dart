@@ -18,8 +18,24 @@ void main() {
         home: AnalyticsScreen(
           now: DateTime(2026, 9, 24),
           expenses: const [
-            Expense(1, '2026-09-01', 'Shop', 'groceries', 100, ''),
-            Expense(2, '2026-09-30', 'Other', 'custom', -20, ''),
+            Expense(
+              1,
+              '2026-09-01',
+              'Shop',
+              'groceries',
+              100,
+              '',
+              currency: 'EUR',
+            ),
+            Expense(
+              2,
+              '2026-09-30',
+              'Other',
+              'custom',
+              -20,
+              '',
+              currency: 'EUR',
+            ),
           ],
           categories: const [
             CategoryInfo('groceries', {'ru': 'Продукты'}),
@@ -28,7 +44,7 @@ void main() {
       ),
     );
     expect(find.text('Расходы за сентябрь 2026'), findsOneWidget);
-    expect(find.text('80,00 €'), findsOneWidget);
+    expect(find.text('80,00 EUR'), findsOneWidget);
     expect(find.text('2 расходов'), findsOneWidget);
     expect(find.text('Продукты'), findsOneWidget);
     expect(find.text('custom'), findsOneWidget);
@@ -50,7 +66,7 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Расходы за август 2026'), findsOneWidget);
     expect(find.text('За этот месяц расходов нет'), findsOneWidget);
-    expect(find.text('0,00 €'), findsOneWidget);
+    expect(find.text('—'), findsOneWidget);
     expect(find.text('0 расходов'), findsOneWidget);
     expect(find.text('Крупнейшие расходы'), findsNothing);
     await t.tap(find.byKey(const ValueKey('next-month')));
@@ -84,6 +100,7 @@ void main() {
             'total': 12.5,
             'date': date,
             'filename': '',
+            'currency': 'EUR',
           },
         ]),
         200,
@@ -102,7 +119,7 @@ void main() {
     expect(find.byType(AnalyticsScreen), findsOneWidget);
     expect(requests.length, count);
     expect(find.text('groceries'), findsOneWidget);
-    expect(find.text('12,50 €'), findsWidgets);
+    expect(find.text('12,50 EUR'), findsWidgets);
     expect(find.text('Обновить данные'), findsNothing);
     expect(expenseGets, 1);
   });
