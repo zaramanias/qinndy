@@ -30,6 +30,7 @@ def test_mobile_confirm_items_assistant_and_duplicate(tmp_path, monkeypatch, sch
     with db.get_connection() as conn:
         conn.execute("INSERT INTO users(id,username,name,password_hash) VALUES(1,'integration','Test','unused')")
         conn.commit()
+        db.set_account_currency(1, 'EUR')
         assert not migrations.ready(conn)
         assert not writer.enabled(conn)
         if schema != 'unmigrated':
@@ -97,6 +98,9 @@ def test_mobile_confirm_items_assistant_and_duplicate(tmp_path, monkeypatch, sch
                 assert migrations.ready(conn)
         first = client.post(confirm, headers=headers, json=receipt)
         assert first.status_code == 200 and first.json()['status'] == 'ok'
+        with db.get_connection() as conn:
+            snapshot = conn.execute('SELECT currency,currency_source FROM expenses WHERE user_id=1').fetchone()
+            assert tuple(snapshot) == ('EUR', 'ACCOUNT_PRIMARY')
         assert client.post(confirm, headers=headers, json=receipt).json() == first.json()
         tables = ('expenses', 'assistant_receipt_sources', 'assistant_parse_runs',
                   'assistant_receipt_items', 'assistant_item_quantities', 'assistant_receipt_coverage')
@@ -118,7 +122,9 @@ def test_mobile_confirm_items_assistant_and_duplicate(tmp_path, monkeypatch, sch
             assert result['status'] == 'ANSWERED'
             return result
         assert client.post('/assistant/expenses', json={'message': 'сколько молока я купил?'}).status_code == 401
-        assert Decimal(ask('сколько я потратил сегодня?')['data']['totals'][0]['value']) == 3
+        total = ask('сколько я потратил сегодня?')['data']['totals'][0]
+        assert Decimal(total['value']) == 3
+        assert (total['currency'], total['currency_source']) == ('EUR', 'ACCOUNT_PRIMARY')
         unspecified = client.post('/assistant/expenses', headers=headers,
             json={'message': 'сколько я потратил в меркадоне?'})
         assert unspecified.status_code == 200

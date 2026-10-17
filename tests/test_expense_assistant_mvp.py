@@ -23,10 +23,11 @@ def no_network(monkeypatch):
 @pytest.fixture
 def database(tmp_path):
     path=tmp_path/'mvp.sqlite'
+    # Defaults exist only in this invented mathematical fixture; not core schema.
     with sqlite3.connect(path) as c:
         c.execute('''CREATE TABLE expenses(id INTEGER PRIMARY KEY,user_id INTEGER,date TEXT,
-            company TEXT,category TEXT,amount REAL,filename TEXT)''')
-        c.executemany('INSERT INTO expenses VALUES(?,?,?,?,?,?,?)',[
+            company TEXT,category TEXT,amount REAL,filename TEXT,currency TEXT DEFAULT 'EUR',currency_source TEXT DEFAULT 'ACCOUNT_PRIMARY')''')
+        c.executemany('INSERT INTO expenses(id,user_id,date,company,category,amount,filename) VALUES(?,?,?,?,?,?,?)',[
             (1,10,'2026-09-01','Aldi','groceries',0.1,'a.jpg'),
             (2,10,'2026-09-20','Aldi','groceries',0.2,'b.jpg'),
             (3,10,'2026-09-30','Cafe','restaurants',12.3,'manual expense'),
@@ -73,7 +74,7 @@ def test_eight_scenarios(calculations,intent,text,tool,extra):
     assert result['answer'] and 'полнота истории' not in result['answer']
     assert '≤' not in result['answer'] and 'номинальные' not in result['answer']
     assert '€' not in result['answer']
-    if intent != 'COUNT': assert 'валют' in result['answer'].lower()
+    if intent != 'COUNT': assert 'EUR' in result['answer']
     instructions=provider.interpret.call_args.args[2]
     assert all(name in instructions for name in SCHEMAS)
     assert '2026-10-05' in instructions
@@ -91,7 +92,7 @@ def test_filters_and_amounts_only_backend(calculations):
 def test_most_group_rank_not_first_lexical_page(calculations,database):
     # Winner must be found across all groups, despite small page limit and
     # groceries sorting before restaurants in the original group operation.
-    with sqlite3.connect(database) as c:c.execute("INSERT INTO expenses VALUES(6,10,'2026-09-10','Zulu','zzz_custom',100,'z.jpg')")
+    with sqlite3.connect(database) as c:c.execute("INSERT INTO expenses(id,user_id,date,company,category,amount,filename) VALUES(6,10,'2026-09-10','Zulu','zzz_custom',100,'z.jpg')")
     result,_=ask(calculations,'На что больше всего за сентябрь 2026?',payload('MOST',limit=1))
     group=result['data']['groups'][0]
     assert group['key']=='zzz_custom' and group['total']['value']=='100.0'
@@ -150,7 +151,7 @@ def test_stub_unsupported_and_empty(calculations):
 
 
 def test_no_invented_model_answer(calculations):
-    result,_=ask(calculations,'Потратил в сентябрь 2026?',payload(answer='Вы потратили €123456'))
+    result,_=ask(calculations,'Потратил в сентябрь 2026?',payload(answer='Вы потратили EUR123456'))
     assert result['status']=='INVALID_MODEL_OUTPUT' and result['tool_calls']==0 and '123456' not in json.dumps(result)
 
 
@@ -190,7 +191,7 @@ def test_duplicate_json_and_selector_limits(calculations):
 
 
 def test_list_order_page_and_unavailable_amount(calculations,database):
-    with sqlite3.connect(database) as c:c.execute("INSERT INTO expenses VALUES(6,10,'2026-09-30','Broken','other',NULL,'x.jpg')")
+    with sqlite3.connect(database) as c:c.execute("INSERT INTO expenses(id,user_id,date,company,category,amount,filename) VALUES(6,10,'2026-09-30','Broken','other',NULL,'x.jpg')")
     result,_=ask(calculations,'Последние расходы за сентябрь 2026',payload('LIST',limit=2))
     assert [r['expense_id'] for r in result['data']['page']['rows']]==[6,3]
     assert 'PAGE_ONLY' in result['warnings'] and 'сумма не указана' in result['answer']
@@ -212,17 +213,17 @@ def test_model_cannot_invent_filter_or_tool(calculations):
 class CurrencyReader(EvidenceReader):
     def _expense(self,row):
         e=super()._expense(row)
-        return replace(e,currency=FieldEvidence({1:'EUR',2:'USD'}[row['id']],'VERIFIED')) if row['id'] in (1,2) else e
+        return replace(e,currency=FieldEvidence({1:'EUR',2:'USD'}[row['id']],'VERIFIED')) if row['id'] in (1,2) else replace(e,currency=FieldEvidence())
 
 
 def test_mixed_currency_no_combined_total_and_largest_groups(database):
     calc=ExpenseCalculations(CurrencyReader._from_authenticated_user(10,database))
     result,_=ask(calc,'Сколько потратил за сентябрь 2026?')
-    assert '0,10 €' in result['answer'] and '0,20 USD' in result['answer']
+    assert '0,10 EUR' in result['answer'] and '0,20 USD' in result['answer']
     assert 'без указанной валюты' in result['answer'] and 'без общего' in result['answer']
-    assert len(result['data']['totals'])==3 and '12.6' not in result['answer']
+    assert len(result['data']['totals'])==2 and '12.6' not in result['answer']
     most,_=ask(calc,'На что больше всего за сентябрь 2026?',payload('MOST'))
-    assert len(most['data']['groups'])==3
+    assert len(most['data']['groups'])==2
 
 
 @pytest.fixture
@@ -289,8 +290,9 @@ def test_no_DB_changes(calculations,database):
     assert before==database.read_bytes()
 
 
-@pytest.mark.parametrize('language,phrase,unknown_word',[('en','September 2026','currency is not specified'),('es','septiembre 2026','moneda de estos registros no está indicada')])
-def test_multilingual_answer_preserves_currency(calculations,language,phrase,unknown_word):
+@pytest.mark.parametrize('language,phrase,unknown_word',[('en','September 2026','unknown currency'),('es','septiembre 2026','sin moneda indicada')])
+def test_multilingual_answer_preserves_currency(calculations,database,language,phrase,unknown_word):
+    with sqlite3.connect(database) as c:c.execute('UPDATE expenses SET currency=NULL,currency_source=NULL')
     result,_=ask(calculations,'Expenses in '+phrase,payload(language=language,first_period={'kind':'MONTH','phrase':phrase}))
     assert result['status']=='ANSWERED' and unknown_word in result['answer']
     assert '€' not in result['answer']
@@ -311,7 +313,8 @@ def test_cross_period_and_list_mixed_caveat(database):
     # Each period has one different currency; comparison still needs the caveat.
     compare=dispatcher.execute('compare_periods',{'first_from':'2026-09-01','first_to':'2026-09-02',
                                                  'second_from':'2026-09-20','second_to':'2026-09-21'})
-    assert 'NO_COMBINED_TOTAL_OR_CROSS_CURRENCY_RANK' in compare['warnings']
+    assert 'CURRENCY_PERIODS_NOT_COMPARABLE' in compare['warnings']
+    assert not compare['result']['changes']
 
 
 def test_provider_configuration_failure(api_client,monkeypatch):

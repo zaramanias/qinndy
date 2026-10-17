@@ -171,9 +171,17 @@ class EvidenceReader:
             if c is not None:
                 c.close()
 
+    @staticmethod
+    def _expense_columns(c):
+        # Pre-snapshot schemas remain readable without migration or relabelling.
+        columns = {row[1] for row in c.execute('PRAGMA table_info(expenses)')}
+        currency = 'currency' if 'currency' in columns else 'NULL AS currency'
+        source = 'currency_source' if 'currency_source' in columns else 'NULL AS currency_source'
+        return f'id,date,company,category,amount,filename,{currency},{source}'
+
     def _expense_row(self, c, expense_id):
         # Owner check precedes ALL receipt/item/authority/filesystem reads.
-        return c.execute('SELECT id,date,company,category,amount,filename FROM expenses WHERE id=? AND user_id=?',
+        return c.execute(f'SELECT {self._expense_columns(c)} FROM expenses WHERE id=? AND user_id=?',
                          (expense_id, self._scope.user_id)).fetchone()
 
     @staticmethod
@@ -188,11 +196,16 @@ class EvidenceReader:
         except (InvalidOperation, ValueError):
             amount_text = None
         record = lambda value: FieldEvidence(_text(value), 'APPLICATION_RECORD', reason='current_expense_record')
+        currency = FieldEvidence(reason='expense_currency_missing_or_untrusted')
+        if (row['currency_source'] == 'ACCOUNT_PRIMARY' and isinstance(row['currency'], str)
+                and re.fullmatch('[A-Z]{3}', row['currency'])):
+            currency = FieldEvidence(row['currency'], 'APPLICATION_RECORD', 'ACCOUNT_PRIMARY',
+                                     reason='account_primary_snapshot_not_ocr_verified')
         return ExpenseEvidence(
             row['id'], record(row['date']), record(row['company']), record(row['category']),
             FieldEvidence(amount_text, 'APPLICATION_RECORD' if amount_text is not None else 'UNKNOWN',
                           reason='legacy_REAL_record_not_original_decimal'),
-            FieldEvidence(reason='expense_currency_not_persisted'),
+            currency,
             bool(row['filename']) and not row['filename'].startswith('manual '),
             Provenance('expense_record', 'BOUND', reason='owner_scoped_current_record'),
         )
@@ -208,7 +221,7 @@ class EvidenceReader:
         _page(limit, offset)
         _date_range(date_from, date_to)
         with self._snapshot() as c:
-            rows = c.execute('''SELECT id,date,company,category,amount,filename FROM expenses
+            rows = c.execute(f'''SELECT {self._expense_columns(c)} FROM expenses
                 WHERE user_id=? AND date>=? AND date<? ORDER BY date DESC,id DESC LIMIT ? OFFSET ?''',
                 (self._scope.user_id, date_from, date_to, limit+1, offset)).fetchall()
             return self._result(tuple(self._expense(r) for r in rows[:limit]), limit, offset, len(rows)>limit, True)
@@ -238,7 +251,7 @@ class EvidenceReader:
         with self._snapshot() as c:
             result = []
             for start, end in periods:
-                rows = c.execute('''SELECT id,date,company,category,amount,filename FROM expenses
+                rows = c.execute(f'''SELECT {self._expense_columns(c)} FROM expenses
                     WHERE user_id=? AND date>=? AND date<? ORDER BY date DESC,id DESC LIMIT ?''',
                     (self._scope.user_id, start, end, MAX_CALCULATION_RECORDS+1)).fetchall()
                 if len(rows) > MAX_CALCULATION_RECORDS:
@@ -367,7 +380,7 @@ class EvidenceReader:
         _date_range(date_from, date_to)
         from .service import alias_key
         with self._snapshot() as c:
-            rows = c.execute('''SELECT id,date,company,category,amount,filename FROM expenses
+            rows = c.execute(f'''SELECT {self._expense_columns(c)} FROM expenses
                 WHERE user_id=? AND date>=? AND date<? ORDER BY id LIMIT 5001''',
                 (self._scope.user_id, date_from, date_to)).fetchall()
             if len(rows) > MAX_CALCULATION_RECORDS:
