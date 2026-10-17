@@ -56,6 +56,7 @@ void main() {
                   'total': 10.0,
                   'date': date,
                   'filename': '',
+                  'currency': 'EUR',
                 },
               ),
             ),
@@ -73,7 +74,7 @@ void main() {
         expect(find.textContaining('Alice'), findsOneWidget);
         expect(find.byType(QinndyHeader), findsOneWidget);
 
-        expect(find.text('€60,00'), findsWidgets);
+        expect(find.text('60,00 EUR'), findsWidgets);
         expect(find.text('•  6 операций в этом месяце'), findsOneWidget);
         final headerY = t.getTopLeft(find.text('Расходы').first).dy;
         final navY = t.getTopLeft(find.text('Главная')).dy;

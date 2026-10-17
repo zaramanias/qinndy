@@ -11,6 +11,7 @@ void main() {
             body: SingleChildScrollView(
               padding: const EdgeInsets.all(16),
               child: LargestExpensesSummary(
+                currency: 'EUR',
                 expenses: expenses,
                 monthlyTotal: total,
                 categoryLabel: (id) => id == 'groceries' ? 'Продукты' : id,
@@ -26,19 +27,20 @@ void main() {
     'groceries',
     198,
     '',
+    currency: 'EUR',
   );
   testWidgets('hero details, signed shares and actual top count', (t) async {
     await show(t, const [
       first,
-      Expense(2, '2026-09-08', 'Amazon', 'custom', -50, ''),
+      Expense(2, '2026-09-08', 'Amazon', 'custom', -50, '', currency: 'EUR'),
     ], 2000);
     expect(find.text('Самая крупная трата'), findsOneWidget);
     expect(find.text('Repsol Energia'), findsOneWidget);
-    expect(find.text('198,00 €'), findsOneWidget);
+    expect(find.text('198,00 EUR'), findsOneWidget);
     expect(find.text('Продукты · 2026-09-16'), findsOneWidget);
     expect(find.text('9,9% расходов месяца'), findsOneWidget);
     expect(find.text('custom · 2026-09-08'), findsOneWidget);
-    expect(find.text('-50,00 €'), findsOneWidget);
+    expect(find.text('-50,00 EUR'), findsOneWidget);
     expect(find.text('-2,5%'), findsOneWidget);
     expect(
       find.text('Топ-2 расходов составили 7,4% всех затрат месяца'),
@@ -48,7 +50,7 @@ void main() {
   testWidgets('at most five and signed top sum', (t) async {
     await show(t, [
       for (var i = 1; i <= 6; i++)
-        Expense(i, '2026-09-01', 'Shop $i', 'custom', 10, ''),
+        Expense(i, '2026-09-01', 'Shop $i', 'custom', 10, '', currency: 'EUR'),
     ], 100);
     expect(find.text('Shop 5'), findsOneWidget);
     expect(find.text('Shop 6'), findsNothing);
@@ -60,9 +62,9 @@ void main() {
   for (final total in [0.0, -10.0]) {
     testWidgets('no percentages for monthly total $total', (t) async {
       await show(t, const [
-        Expense(1, '2026-09-01', 'Refund', 'custom', -10, ''),
+        Expense(1, '2026-09-01', 'Refund', 'custom', -10, '', currency: 'EUR'),
       ], total);
-      expect(find.text('-10,00 €'), findsOneWidget);
+      expect(find.text('-10,00 EUR'), findsOneWidget);
       expect(find.textContaining('%'), findsNothing);
       expect(find.textContaining('NaN'), findsNothing);
       expect(find.textContaining('Infinity'), findsNothing);
@@ -81,6 +83,7 @@ void main() {
             'groceries',
             1234567.89,
             '',
+            currency: 'EUR',
           ),
       ], 7000000);
       await t.pumpAndSettle();

@@ -22,8 +22,6 @@ const homeMonths = [
   'ноябрь',
   'декабрь',
 ];
-String homeMoney(double value) =>
-    '€${formatExpenseEuros(value).replaceAll(' €', '')}';
 
 class HomePanel extends StatelessWidget {
   final Widget child;
@@ -157,7 +155,7 @@ class HomeExpenseRow extends StatelessWidget {
             ),
             const SizedBox(width: 8),
             Text(
-              '${formatExpenseEuros(expense.total).replaceAll(' €', '')} ${expense.currency ?? '—'}',
+              formatExpenseAmount(expense.total, expense.currency),
               style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
             ),
           ],
@@ -221,7 +219,7 @@ class HomeSummary extends StatelessWidget {
                   FittedBox(
                     fit: BoxFit.scaleDown,
                     child: Text(
-                      homeMoney(current.total),
+                      current.totalLabel,
                       style: const TextStyle(
                         color: Colors.white,
                         fontSize: 42,
@@ -236,10 +234,21 @@ class HomeSummary extends StatelessWidget {
                     style: const TextStyle(color: Colors.white, fontSize: 14),
                   ),
                   const SizedBox(height: 8),
-                  Text(
-                    '•  Средний расход ${homeMoney(current.count == 0 ? 0 : current.total / current.count)}',
-                    style: const TextStyle(color: Colors.white, fontSize: 14),
-                  ),
+                  if (current.total != null)
+                    Text(
+                      '•  Средний расход ${formatExpenseAmount(current.total! / current.includedCount, current.currency)}',
+                      style: const TextStyle(color: Colors.white, fontSize: 14),
+                    ),
+                  if (current.notice != null)
+                    Text(
+                      current.notice!,
+                      style: const TextStyle(color: Colors.white),
+                    ),
+                  if (current.unknownNotice != null)
+                    Text(
+                      current.unknownNotice!,
+                      style: const TextStyle(color: Colors.white),
+                    ),
                   const SizedBox(height: 20),
                   TextButton(
                     style: TextButton.styleFrom(
@@ -274,12 +283,14 @@ class HomeSummary extends StatelessWidget {
               ),
               const SizedBox(height: 10),
               Text(
-                homeMoney(previous.total),
+                previous.totalLabel,
                 style: const TextStyle(
                   fontSize: 28,
                   fontWeight: FontWeight.w800,
                 ),
               ),
+              if (previous.notice != null) Text(previous.notice!),
+              if (previous.unknownNotice != null) Text(previous.unknownNotice!),
               const SizedBox(height: 6),
               Text(
                 '${homeMonths[previousDate.month - 1]} ${previousDate.year}',
@@ -312,7 +323,12 @@ class HomeSummary extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          homeMoney(top?.total ?? 0),
+                          top == null
+                              ? '—'
+                              : formatExpenseAmount(
+                                  top.total,
+                                  current.currency,
+                                ),
                           style: const TextStyle(
                             fontSize: 28,
                             fontWeight: FontWeight.w800,
@@ -320,7 +336,10 @@ class HomeSummary extends StatelessWidget {
                         ),
                         Text(
                           top == null
-                              ? 'За этот месяц расходов нет'
+                              ? (current.notice ??
+                                    (current.count == 0
+                                        ? 'За этот месяц расходов нет'
+                                        : 'Нет данных для категории'))
                               : labels[top.category] ?? top.category,
                           style: const TextStyle(color: homeMuted),
                         ),

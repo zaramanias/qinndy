@@ -105,7 +105,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                 const SizedBox(height: 16),
                 const Text('Общая сумма', style: TextStyle(color: homeMuted)),
                 Text(
-                  formatExpenseEuros(analytics.total),
+                  analytics.totalLabel,
                   key: const ValueKey('monthly-total'),
                   style: const TextStyle(
                     fontSize: 32,
@@ -113,6 +113,9 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                     color: homeInk,
                   ),
                 ),
+                if (analytics.notice != null) Text(analytics.notice!),
+                if (analytics.unknownNotice != null)
+                  Text(analytics.unknownNotice!),
                 const SizedBox(height: 8),
                 const Text(
                   'Количество расходов',
@@ -128,13 +131,14 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
           const SizedBox(height: 24),
           if (analytics.count == 0)
             const Text('За этот месяц расходов нет')
-          else ...[
+          else if (analytics.total != null) ...[
             const Text('Расходы по категориям'),
             const SizedBox(height: 12),
             CategoryDistribution(
               key: ValueKey(_month),
               categories: analytics.categories,
-              monthlyTotal: analytics.total,
+              monthlyTotal: analytics.total!,
+              currency: analytics.currency!,
               label: label,
             ),
             const SizedBox(height: 24),
@@ -142,7 +146,8 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
             const SizedBox(height: 12),
             LargestExpensesSummary(
               expenses: analytics.largest,
-              monthlyTotal: analytics.total,
+              monthlyTotal: analytics.total!,
+              currency: analytics.currency!,
               categoryLabel: label,
             ),
           ],

@@ -17,17 +17,22 @@ Individual home/history expense rows use their own nullable currency snapshot.
 A dash means no proven currency; account currency is never assigned to legacy
 rows for display. Existing numeric grouping/decimal formatting is preserved.
 
-## Required follow-up outside this stage
+## Dashboard and analytics currency policy
 
-The dashboard totals and category summaries still use hardcoded EUR formatting
-and do not yet partition expenses by currency, including unknown legacy rows:
+Expense.currency is the sole per-expense authority. Monthly totals, averages,
+category percentages and rankings include only known expenses when the month
+has exactly one known currency. UNKNOWN entries are excluded with a visible
+count notice; operation counts still include all rows. Empty/UNKNOWN-only
+months have no monetary total (displayed as a dash), never an inferred EUR zero.
 
-- `lib/widgets/home_dashboard.dart`: HomeSummary / homeMoney aggregate display.
-- `lib/screens/analytics_screen.dart`: aggregate totals.
-- `lib/widgets/category_distribution.dart`: category aggregates.
-- `lib/widgets/largest_expenses_summary.dart`: legacy EUR largest-expense display.
-- `lib/analytics/expense_analytics.dart`: currency-unaware aggregation and EUR formatter.
+Multiple known currencies suppress monetary totals, categories and ranking,
+with an explicit mixed-currency notice. Each month is evaluated independently.
+Individual and largest-expense rows use their own snapshot; UNKNOWN is a dash.
+The shared formatter displays numeric amount plus currency code; no FX exists.
 
-These must be reviewed separately before claiming complete multi-currency UI
-support. Assistant currency integration and a backend money-endpoint onboarding
-gate are separate work. No FX conversions or expense backfill are performed.
+## Remaining follow-up
+
+Assistant currency integration, the backend money-endpoint onboarding gate,
+and web/Streamlit formatting remain separate work. A future UI could offer
+explicit currency selection or separate totals for mixed months; beta safely
+abstains. No exchange rates, locale currency inference or expense backfill.

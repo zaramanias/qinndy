@@ -7,11 +7,13 @@ import 'home_dashboard.dart';
 class CategoryDistribution extends StatefulWidget {
   final List<CategoryExpenses> categories;
   final double monthlyTotal;
+  final String currency;
   final String Function(String) label;
   const CategoryDistribution({
     super.key,
     required this.categories,
     required this.monthlyTotal,
+    required this.currency,
     required this.label,
   });
 
@@ -92,7 +94,10 @@ class _CategoryDistributionState extends State<CategoryDistribution> {
                                   ),
                                 ),
                                 Text(
-                                  formatExpenseEuros(categories[i].total),
+                                  formatExpenseAmount(
+                                    categories[i].total,
+                                    widget.currency,
+                                  ),
                                   style: const TextStyle(color: homeInk),
                                 ),
                               ],
