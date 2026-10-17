@@ -25,8 +25,8 @@ def path(tmp_path):
     p=tmp_path/'beta.sqlite'
     with sqlite3.connect(p) as c:
         c.execute('PRAGMA foreign_keys=ON')
-        c.execute('CREATE TABLE expenses(id INTEGER PRIMARY KEY,user_id INTEGER,date TEXT,company TEXT,category TEXT,amount REAL,filename TEXT)')
-        c.executemany('INSERT INTO expenses VALUES(?,?,?,?,?,?,?)',[
+        c.execute("CREATE TABLE expenses(id INTEGER PRIMARY KEY,user_id INTEGER,date TEXT,company TEXT,category TEXT,amount REAL,filename TEXT,currency TEXT DEFAULT 'EUR',currency_source TEXT DEFAULT 'ACCOUNT_PRIMARY')")
+        c.executemany('INSERT INTO expenses(id,user_id,date,company,category,amount,filename) VALUES(?,?,?,?,?,?,?)',[
             (1,7,'2026-10-15','Mercadona','groceries',40.97,'a.jpg'),
             (2,7,'2026-09-15','Mercadona','groceries',8.87,'b.jpg'),
             (3,7,'2026-10-14','Lidl','groceries',3.47,'c.jpg'),
@@ -49,19 +49,20 @@ def ask(path, question, *, cls=EvidenceReader, responses=None):
     return ExpenseAssistant(calc,provider,today=date(2026,10,15)).ask(question),provider
 
 
-def test_default_currency(path,monkeypatch):
-    monkeypatch.setenv('QINNDY_DEFAULT_CURRENCY','EUR')
+def test_account_snapshot_beats_default_currency(path,monkeypatch):
+    monkeypatch.setenv('QINNDY_DEFAULT_CURRENCY','GBP')
     r,p=ask(path,'сколько я потратил сегодня?')
-    assert r['answer']=='Сегодня вы потратили 40,97 €.'
-    assert r['data']['totals'][0]['currency_source']=='configured_default'
-    assert r['data']['totals'][0]['currency_state']=='CONFIGURED_DEFAULT'
-    assert EvidenceReader._from_authenticated_user(7,path).get_expense(1).currency.status=='UNKNOWN'
+    assert r['answer']=='Сегодня вы потратили 40,97 EUR.'
+    assert r['data']['totals'][0]['currency_source']=='ACCOUNT_PRIMARY'
+    assert r['data']['totals'][0]['currency_state']=='APPLICATION_RECORD'
+    assert EvidenceReader._from_authenticated_user(7,path).get_expense(1).currency.status=='APPLICATION_RECORD'
     p.interpret.assert_not_called()
 
 
 def test_unknown_preserved(path):
+    with sqlite3.connect(path) as c:c.execute('UPDATE expenses SET currency=NULL,currency_source=NULL')
     r,_=ask(path,'сколько я потратил сегодня?')
-    assert '€' not in r['answer'] and 'Валюта' in r['answer']
+    assert '€' not in r['answer'] and 'без указанной валюты' in r['answer']
 
 
 def test_explicit_currency_not_overwritten(path,monkeypatch):
@@ -88,7 +89,7 @@ def test_real_comparison(path,monkeypatch):
     r,p=ask(path,'насколько больше я потратил в этом месяце чем в прошлом')
     assert r['status']=='ANSWERED',r
     assert r['data']['changes'][0]['difference']=='36.57'
-    assert '36,57 € больше' in r['answer']
+    assert '36,57 EUR больше' in r['answer']
     p.interpret.assert_not_called()
 
 
@@ -117,7 +118,7 @@ def test_milk_spend(path):
     r,_=ask(path,'сколько я потратил на молоко?')
     assert r['status']=='ANSWERED',r
     assert r['data']['totals'][0]['value']=='8.47'
-    assert '8,47 €' in r['answer']
+    assert '8,47 EUR' in r['answer']
     assert 'DEFAULT_CURRENT_MONTH' in r['warnings']
 
 
@@ -260,23 +261,23 @@ def test_merchant_known_outside_period_returns_zero(path):
 def test_no_items_schema_safe_empty(tmp_path):
     p=tmp_path/'legacy.sqlite'
     with sqlite3.connect(p) as c:
-        c.execute('CREATE TABLE expenses(id INTEGER PRIMARY KEY,user_id INTEGER,date TEXT,company TEXT,category TEXT,amount REAL,filename TEXT)')
-        c.execute("INSERT INTO expenses VALUES(1,7,'2026-10-01','Mercadona','groceries',12,'x.jpg')")
+        c.execute("CREATE TABLE expenses(id INTEGER PRIMARY KEY,user_id INTEGER,date TEXT,company TEXT,category TEXT,amount REAL,filename TEXT,currency TEXT DEFAULT 'EUR',currency_source TEXT DEFAULT 'ACCOUNT_PRIMARY')")
+        c.execute("INSERT INTO expenses(id,user_id,date,company,category,amount,filename) VALUES(1,7,'2026-10-01','Mercadona','groceries',12,'x.jpg')")
     r,_=ask(p,'сколько молока я купил?')
     assert r['status']=='ANSWERED' and r['data']['matched_items']==0
     assert 'В старых чеках позиции могут отсутствовать' in r['answer']
 
 
-def test_configured_currency_top_groups_comparison_and_list(path,monkeypatch):
+def test_snapshot_currency_top_groups_comparison_and_list(path,monkeypatch):
     monkeypatch.setenv('QINNDY_DEFAULT_CURRENCY','EUR')
     for intent,text in [('TOP','Самые большие расходы за октябрь 2026'),('MOST','На что потратил больше всего за октябрь 2026'),('LIST','Покажи расходы за октябрь 2026')]:
         r,_=ask(path,text,responses=[payload(intent,first_period={'kind':'MONTH','phrase':'октябрь 2026'})])
-        assert r['status']=='ANSWERED' and '€' in r['answer']
+        assert r['status']=='ANSWERED' and 'EUR' in r['answer']
         assert 'Валюта у этих записей не указана' not in r['answer']
         if intent=='LIST':
-            assert r['data']['denominations'][0]['currency_source']=='configured_default'
+            assert r['data']['denominations'][0]['currency_source']=='ACCOUNT_PRIMARY'
     r,_=ask(path,'насколько больше я потратил в этом месяце чем в прошлом')
-    assert r['data']['changes'][0]['currency_source']=='configured_default'
+    assert r['data']['changes'][0]['currency_source']=='ACCOUNT_PRIMARY'
 
 
 def test_explicit_unverified_currency_not_defaulted(path,monkeypatch):
@@ -285,7 +286,7 @@ def test_explicit_unverified_currency_not_defaulted(path,monkeypatch):
         def _expense(self,row):
             return replace(super()._expense(row),currency=FieldEvidence('USD','PARSED'))
     r,_=ask(path,'сколько я потратил сегодня?',cls=Explicit)
-    assert r['data']['totals'][0]['currency_state']=='UNKNOWN' and '€' not in r['answer']
+    assert not r['data']['totals'] and 'EUR' not in r['answer']
 
 
 def test_provider_calls_share_deadline(monkeypatch):
@@ -310,8 +311,8 @@ def test_provider_calls_share_deadline(monkeypatch):
 
 def test_ambiguous_merchant_assistant_does_not_guess(path):
     with sqlite3.connect(path) as c:
-        c.execute("INSERT INTO expenses VALUES(6,7,'2026-10-10','Mercada','groceries',1,'x.jpg')")
-        c.execute("INSERT INTO expenses VALUES(7,7,'2026-10-10','Mercado','groceries',1,'y.jpg')")
+        c.execute("INSERT INTO expenses(id,user_id,date,company,category,amount,filename) VALUES(6,7,'2026-10-10','Mercada','groceries',1,'x.jpg')")
+        c.execute("INSERT INTO expenses(id,user_id,date,company,category,amount,filename) VALUES(7,7,'2026-10-10','Mercado','groceries',1,'y.jpg')")
     r,_=ask(path,'сколько я потратил в mercad в этом месяце?')
     assert r['status']=='CLARIFICATION_REQUIRED' and r['data'] is None
 
@@ -319,7 +320,7 @@ def test_ambiguous_merchant_assistant_does_not_guess(path):
 def test_item_snapshot_rejects_instead_of_summing_partial_page(path):
     from assistant_foundation.evidence_reader import EvidenceReadError
     with sqlite3.connect(path) as c:
-        c.executemany('INSERT INTO expenses VALUES(?,?,?,?,?,?,?)',[(i,7,'2026-10-15','Mercadona','groceries',1,'x.jpg') for i in range(10,211)])
+        c.executemany('INSERT INTO expenses(id,user_id,date,company,category,amount,filename) VALUES(?,?,?,?,?,?,?)',[(i,7,'2026-10-15','Mercadona','groceries',1,'x.jpg') for i in range(10,211)])
     reader=EvidenceReader._from_authenticated_user(7,path)
     with pytest.raises(EvidenceReadError,match='calculation_record_limit_exceeded'):
         reader.item_calculation_snapshot('2026-10-01','2026-11-01')
@@ -346,10 +347,10 @@ def test_llm_cannot_omit_explicit_month_and_use_default(path):
 ])
 def test_explicit_category_spend_uses_expenses_without_provider(path, phrase, category):
     with sqlite3.connect(path) as c:
-        c.execute('INSERT INTO expenses VALUES(?,?,?,?,?,?,?)',
+        c.execute('INSERT INTO expenses(id,user_id,date,company,category,amount,filename) VALUES(?,?,?,?,?,?,?)',
                   (6, 7, '2026-10-12', 'SYNTHETIC SHOP', category, 12.25, 'manual expense'))
         other = 'restaurants' if category != 'restaurants' else 'home'
-        c.execute('INSERT INTO expenses VALUES(?,?,?,?,?,?,?)',
+        c.execute('INSERT INTO expenses(id,user_id,date,company,category,amount,filename) VALUES(?,?,?,?,?,?,?)',
                   (7, 7, '2026-10-12', 'OTHER SYNTHETIC SHOP', other, 888, 'manual expense'))
     r, provider = ask(path, f'Сколько я потратил на {phrase} в этом месяце?')
     assert r['status'] == 'ANSWERED', r

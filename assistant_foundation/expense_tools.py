@@ -7,7 +7,7 @@ from pydantic import Field, StrictInt, StrictStr, model_validator, field_validat
 from .product_tools import StrictModel
 from .evidence_reader import EvidenceReader, EvidenceReadError, _date_range
 from .expense_calculations import ExpenseCalculations, CalculationError
-from .currency_policy import denomination
+from .currency_policy import expense_denomination as denomination
 
 INPUT_BYTES = 8192
 OUTPUT_BYTES = 65536
@@ -137,6 +137,8 @@ class ExpenseToolDispatcher:
                     currency_state=denomination(row.currency)[1],currency_source=denomination(row.currency)[2]) for row in page.rows]
             if tool == 'compare_periods':
                 warnings = sorted(set(result['first']['coverage']['limitations']+result['second']['coverage']['limitations']))
+                if not result['changes'] and (result['first']['coverage']['expense_count'] or result['second']['coverage']['expense_count']):
+                    warnings.append('CURRENCY_PERIODS_NOT_COMPARABLE')
                 if len(result['changes'])>1 and 'NO_COMBINED_TOTAL_OR_CROSS_CURRENCY_RANK' not in warnings:
                     warnings.append('NO_COMBINED_TOTAL_OR_CROSS_CURRENCY_RANK')
             elif tool == 'list_expenses':
@@ -144,7 +146,6 @@ class ExpenseToolDispatcher:
                 if any(denomination(row.currency)[1] == 'UNKNOWN' for row in page.rows):warnings.append('UNKNOWN_CURRENCY_NOMINAL_ONLY')
                 if len({denomination(row.currency)[0] for row in page.rows})>1:
                     warnings.append('NO_COMBINED_TOTAL_OR_CROSS_CURRENCY_RANK')
-                if any(denomination(row.currency)[1] == 'CONFIGURED_DEFAULT' for row in page.rows):warnings.append('CURRENCY_CONFIGURED_DEFAULT_NOT_OCR_VERIFIED')
                 if page.has_more:warnings.append('PAGE_ONLY')
             else:
                 summary = result.get('summary',result)

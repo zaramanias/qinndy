@@ -15,10 +15,11 @@ from assistant_foundation.expense_calculations import ExpenseCalculations, Calcu
 @pytest.fixture
 def database(tmp_path):
     path=tmp_path/'expense.sqlite'
+    # Defaults exist only in this invented mathematical fixture; not core schema.
     with sqlite3.connect(path) as c:
         c.execute('''CREATE TABLE expenses(id INTEGER PRIMARY KEY,user_id INTEGER,date TEXT,
-            company TEXT,category TEXT,amount REAL,filename TEXT)''')
-        c.executemany('INSERT INTO expenses VALUES(?,?,?,?,?,?,?)',[
+            company TEXT,category TEXT,amount REAL,filename TEXT,currency TEXT DEFAULT 'EUR',currency_source TEXT DEFAULT 'ACCOUNT_PRIMARY')''')
+        c.executemany('INSERT INTO expenses(id,user_id,date,company,category,amount,filename) VALUES(?,?,?,?,?,?,?)',[
             (1,10,'2026-09-01','Aldi','groceries',0.10,'a.jpg'),
             (2,10,'2026-09-15',' ALDI ','Продукты и супермаркет',0.20,'b.jpg'),
             (3,10,'2026-09-30','Cafe','restaurants',12.30,'manual x'),
@@ -39,22 +40,19 @@ def calculations(reader):
     return ExpenseCalculations(reader)
 
 
-def total(summary,currency=None):
+def total(summary,currency='EUR'):
     return next(t for t in summary.totals if t.currency==currency)
 
 
-def test_total_count_unknown_and_missing_item_persistence(calculations):
+def test_total_count_unknown_and_missing_item_persistence(calculations,database):
+    with sqlite3.connect(database) as c:c.execute('UPDATE expenses SET currency=NULL,currency_source=NULL')
     result=calculations.summarize_spending('2026-09-01','2026-10-01')
-    bucket=total(result)
-    assert bucket.value=='12.6' and bucket.count==3
-    assert bucket.currency is None and bucket.currency_state=='UNKNOWN'
-    assert bucket.basis=='RECORDED_NOMINAL_AMOUNTS'
-    assert bucket.expense_ids_sample==(1,2,3)
+    assert result.totals==()
     assert result.coverage.expense_count==3
     assert result.coverage.receipt_reference_count==2
-    assert result.coverage.money_excluded_records==0
+    assert result.coverage.money_excluded_records==3
     assert result.coverage.item_completeness=='NOT_ASSESSED' and not result.coverage.complete_history
-    assert 'UNKNOWN_CURRENCY_NOMINAL_ONLY' in ' '.join(result.coverage.limitations)
+    assert 'UNKNOWN_CURRENCY_EXCLUDED' in result.coverage.limitations
     assert 'EUR' not in json.dumps(asdict(result))
 
 
@@ -72,7 +70,7 @@ def test_category_existing_alias_and_combined_filter(calculations):
 
 
 def test_top_expenses_pagination_and_tie_order(calculations,database):
-    with sqlite3.connect(database) as c:c.execute("INSERT INTO expenses VALUES(7,10,'2026-09-30','Cafe','restaurants',12.3,'manual y')")
+    with sqlite3.connect(database) as c:c.execute("INSERT INTO expenses(id,user_id,date,company,category,amount,filename) VALUES(7,10,'2026-09-30','Cafe','restaurants',12.3,'manual y')")
     first=calculations.top_expenses('2026-09-01','2026-10-01',limit=1)
     rank=first.rankings[0]
     assert rank.rows[0].expense.expense_id==3 and rank.rows[0].rank_within_currency==1
@@ -95,12 +93,10 @@ def test_group_merchant_and_category_pagination(calculations):
     assert [(r.key,r.totals[0].value) for r in categories.groups]==[('groceries','0.3'),('restaurants','12.3')]
 
 
-def test_period_compare_nominal_no_percentage(calculations):
+def test_period_compare_unknown_abstains(calculations,database):
+    with sqlite3.connect(database) as c:c.execute('UPDATE expenses SET currency=NULL,currency_source=NULL')
     result=calculations.compare_periods('2026-08-01','2026-09-01','2026-09-01','2026-10-01')
-    change=result.changes[0]
-    assert (change.first_value,change.second_value,change.difference)==('5.0','12.6','7.6')
-    assert change.currency_state=='UNKNOWN' and change.change_percent is None
-    assert change.percentage_unavailable_reason=='unknown_currency_nominal_only'
+    assert result.changes==()
     assert result.expense_count_difference==2
     assert result.consistency=='both_periods_in_same_read_snapshot'
 
@@ -145,7 +141,7 @@ def test_invalid_filters_no_SQL_or_scope(calculations):
 
 def test_invalid_money_excluded_but_expense_count_remains(database,calculations):
     with sqlite3.connect(database) as c:
-        c.executemany('INSERT INTO expenses VALUES(?,?,?,?,?,?,?)',[
+        c.executemany('INSERT INTO expenses(id,user_id,date,company,category,amount,filename) VALUES(?,?,?,?,?,?,?)',[
             (10,10,'2026-09-20','Aldi','groceries',None,'a.jpg'),
             (11,10,'2026-09-20','Aldi','groceries',float('inf'),'a.jpg'),
             (12,10,'2026-09-20','Aldi','groceries',-3,'a.jpg'),
@@ -161,7 +157,7 @@ def test_invalid_money_excluded_but_expense_count_remains(database,calculations)
 
 
 def test_invalid_purchase_date_not_counted(database,calculations):
-    with sqlite3.connect(database) as c:c.execute("INSERT INTO expenses VALUES(10,10,'2026-09-31','Aldi','groceries',100,'a.jpg')")
+    with sqlite3.connect(database) as c:c.execute("INSERT INTO expenses(id,user_id,date,company,category,amount,filename) VALUES(10,10,'2026-09-31','Aldi','groceries',100,'a.jpg')")
     result=calculations.summarize_spending('2026-09-01','2026-10-01')
     assert result.coverage.expense_count==3 and result.coverage.count_excluded_records==1
     assert total(result).value=='12.6'
@@ -170,7 +166,7 @@ def test_invalid_purchase_date_not_counted(database,calculations):
 def test_precision_independent_of_global_decimal_context(database,calculations):
     with sqlite3.connect(database) as c:
         c.execute('DELETE FROM expenses WHERE user_id=10')
-        c.executemany('INSERT INTO expenses VALUES(?,?,?,?,?,?,?)',[
+        c.executemany('INSERT INTO expenses(id,user_id,date,company,category,amount,filename) VALUES(?,?,?,?,?,?,?)',[
             (i,10,'2026-09-20','Aldi','groceries','0.123456789012','a.jpg') for i in range(101,201)])
     with localcontext() as ctx:
         ctx.prec=3
@@ -182,40 +178,36 @@ def test_precision_independent_of_global_decimal_context(database,calculations):
 class CurrencyEvidenceReader(EvidenceReader):
     """Simulate future backend-verified expense currency, not an LLM override.
 
-    Production reader intentionally keeps legacy schema expense currency UNKNOWN.
+    Production snapshots remain APPLICATION_RECORD, not this VERIFIED test override.
     """
     def _expense(self,row):
         expense=super()._expense(row)
         currency={1:'EUR',2:'USD',4:'EUR'}.get(row['id'])
-        return replace(expense,currency=FieldEvidence(currency,'VERIFIED',reason='backend_test_evidence')) if currency else expense
+        return replace(expense,currency=FieldEvidence(currency,'VERIFIED',reason='backend_test_evidence')) if currency else replace(expense,currency=FieldEvidence())
 
 
 def test_mixed_currencies_separate_totals_ranks_groups(database):
     service=ExpenseCalculations(CurrencyEvidenceReader._from_authenticated_user(10,database))
     summary=service.summarize_spending('2026-09-01','2026-10-01')
-    assert [(t.currency,t.value) for t in summary.totals]==[('EUR','0.1'),('USD','0.2'),(None,'12.3')]
+    assert [(t.currency,t.value) for t in summary.totals]==[('EUR','0.1'),('USD','0.2')]
     ranks=service.top_expenses('2026-09-01','2026-10-01')
-    assert [(r.currency,r.rows[0].rank_within_currency) for r in ranks.rankings]==[('EUR',1),('USD',1),(None,1)]
+    assert [(r.currency,r.rows[0].rank_within_currency) for r in ranks.rankings]==[('EUR',1),('USD',1)]
     groups=service.group_spending('2026-09-01','2026-10-01',group_by='merchant')
     assert len(groups.groups[0].totals)==2
     assert not hasattr(summary,'grand_total')
 
 
-def test_known_currency_comparison_zero_base_and_percentage(database):
+def test_incomplete_currency_comparison_abstains(database):
     service=ExpenseCalculations(CurrencyEvidenceReader._from_authenticated_user(10,database))
     result=service.compare_periods('2026-08-01','2026-09-01','2026-09-01','2026-10-01')
-    eur,usd,unknown=result.changes
-    assert eur.currency=='EUR' and eur.difference=='-4.9' and eur.change_percent=='-98.00'
-    assert usd.currency=='USD' and usd.first_value=='0' and usd.change_percent is None
-    assert usd.percentage_unavailable_reason=='zero_base'
-    assert unknown.change_percent is None
+    assert result.changes==()  # Different/partial currency coverage cannot imply zero.
 
 
 def test_parsed_currency_never_upgraded(reader,monkeypatch):
     original=reader._expense
     monkeypatch.setattr(reader,'_expense',lambda row:replace(original(row),currency=FieldEvidence('EUR','PARSED')))
     result=ExpenseCalculations(reader).summarize_spending('2026-09-01','2026-10-01')
-    assert len(result.totals)==1 and total(result).currency_state=='UNKNOWN'
+    assert result.totals==() and result.coverage.money_excluded_records==3
 
 
 def test_unbound_and_unconfirmed_amount_excluded(reader,monkeypatch):

@@ -55,16 +55,16 @@ def assert_consumer(text):
 
 def test_today_verified_exact(path):
     result=today(path)
-    assert result['answer']=='Сегодня вы потратили 40,97 €.'
+    assert result['answer']=='Сегодня вы потратили 40,97 EUR.'
     assert_consumer(result['answer'])
 
 
 def test_today_unknown_exact_and_internal_evidence_unchanged(path):
     result=today(path,verified=False)
-    assert result['answer']=='Сегодня вы потратили 40,97 по сохранённым расходам. Валюта у этих записей не указана.'
+    assert result['answer']=='Я пока не могу надёжно посчитать расходы за сегодня. Расходы без указанной валюты не включены в денежные итоги: 1.'
     assert_consumer(result['answer'])
-    assert result['data']['totals'][0]['value']=='40.97'
-    assert result['data']['totals'][0]['currency_state']=='UNKNOWN'
+    assert not result['data']['totals']
+    assert result['data']['coverage']['money_excluded_records']==1
     assert result['data']['period']=={'date_from':'2026-10-15','date_to_exclusive':'2026-10-16'}
     assert result['data']['coverage']['complete_history'] is False
     assert result['data']['coverage']['item_completeness']=='NOT_ASSESSED'
@@ -74,7 +74,7 @@ def test_today_unknown_exact_and_internal_evidence_unchanged(path):
 def test_uncertain_currency_never_becomes_eur(path):
     result=today(path,reader=UncertainCurrency)
     assert '€' not in result['answer'] and 'EUR' not in result['answer']
-    assert 'Валюта у этих записей не указана' in result['answer']
+    assert 'без указанной валюты' in result['answer']
 
 
 def test_zero_natural_no_money_or_currency_disclaimer(path):
@@ -85,26 +85,26 @@ def test_zero_natural_no_money_or_currency_disclaimer(path):
 
 def test_month_total(path):
     result=reply(path,'Сколько потратил за октябрь 2026?',first_period={'kind':'MONTH','phrase':'октябрь 2026'})
-    assert result['answer']=='За октябрь 2026 года вы потратили 40,97 €.'
+    assert result['answer']=='За октябрь 2026 года вы потратили 40,97 EUR.'
 
 
 def test_category_total(path):
     with sqlite3.connect(path) as c:c.execute('UPDATE expenses SET amount=186.4 WHERE id=1')
     result=reply(path,'Сколько на продукты в этом месяце?',first_period={'kind':'THIS_MONTH','phrase':'этом месяце'},
                  category_phrase='продукты',category='groceries')
-    assert result['answer']=='На продукты в этом месяце ушло 186,40 €.'
+    assert result['answer']=='На продукты в этом месяце ушло 186,40 EUR.'
 
 
 def test_merchant_total(path):
     with sqlite3.connect(path) as c:c.execute('UPDATE expenses SET amount=74.2 WHERE id=1')
     result=reply(path,'Сколько в Mercadona за октябрь 2026?',first_period={'kind':'MONTH','phrase':'октябрь 2026'},merchant_phrase='Mercadona')
-    assert result['answer']=='В Mercadona за октябрь 2026 года вы потратили 74,20 €.'
+    assert result['answer']=='В Mercadona за октябрь 2026 года вы потратили 74,20 EUR.'
 
 
 def test_most_category(path):
     with sqlite3.connect(path) as c:c.execute('UPDATE expenses SET amount=186.4 WHERE id=1')
     result=reply(path,'На что больше всего в этом месяце?',intent='MOST',first_period={'kind':'THIS_MONTH','phrase':'этом месяце'})
-    assert result['answer']=='Больше всего в этом месяце вы потратили на продукты — 186,40 €.'
+    assert result['answer']=='Больше всего в этом месяце вы потратили на продукты — 186,40 EUR.'
 
 
 def comparison(path, verified=True):
@@ -114,7 +114,7 @@ def comparison(path, verified=True):
 
 def test_period_comparison_backend_difference(path):
     result=comparison(path)
-    assert result['answer']=='В этом месяце вы потратили на 32,10 € больше, чем в прошлом месяце.'
+    assert result['answer']=='В этом месяце вы потратили на 32,10 EUR больше, чем в прошлом месяце.'
     assert result['data']['changes'][0]['difference']=='32.10'
     assert_consumer(result['answer'])
 
@@ -122,7 +122,8 @@ def test_period_comparison_backend_difference(path):
 def test_comparison_unknown_and_zero_difference_keep_currency_caveat(path):
     with sqlite3.connect(path) as c:c.execute('UPDATE expenses SET amount=40.97 WHERE id=2')
     result=comparison(path,verified=False)
-    assert 'столько же' in result['answer'] and 'Валюта у этих записей не указана' in result['answer']
+    assert 'столько же' not in result['answer'] and 'без указанной валюты' in result['answer']
+    assert not result['data']['changes']
     assert '€' not in result['answer']
 
 
@@ -136,7 +137,7 @@ def test_unknown_calculation_does_not_invent_zero(path):
 def test_excluded_records_material_caveat(path):
     with sqlite3.connect(path) as c:c.execute("INSERT INTO expenses VALUES(4,7,'2026-10-15','Broken','home',NULL,'broken.jpg')")
     result=today(path)
-    assert result['answer'].startswith('Сегодня вы потратили 40,97 €.')
+    assert result['answer'].startswith('Сегодня вы потратили 40,97 EUR.')
     assert 'Часть расходов' in result['answer']
     assert result['data']['coverage']['money_excluded_records']==1
 
@@ -148,7 +149,7 @@ def test_explanation_only_when_explicit_and_tool_result_not_mutated(path):
     selection=Selection.model_validate(payload(first_period={'kind':'TODAY','phrase':'сегодня'}))
     ordinary=render(selection,tool,tool['warnings'],question='Сколько потратил сегодня?')
     detail=render(selection,tool,tool['warnings'],question='Как ты посчитал расходы сегодня? Какие расходы вошли в сумму?')
-    assert ordinary=='Сегодня вы потратили 40,97 €.'
+    assert ordinary=='Сегодня вы потратили 40,97 EUR.'
     assert 'Я использовал сохранённые в qinndy расходы: 1' in detail
     assert 'Номера записей: 1' in detail
     assert tool==original
@@ -188,7 +189,7 @@ def test_multiple_filters_preserved_in_presentation(path):
     result=reply(path,'Сколько на продукты в Mercadona сегодня?',merchant_phrase='Mercadona',category_phrase='продукты',category='groceries',
                  first_period={'kind':'TODAY','phrase':'сегодня'})
     assert 'Mercadona' in result['answer'] and 'на продукты' in result['answer']
-    assert '40,97 €' in result['answer']
+    assert '40,97 EUR' in result['answer']
 
 
 def test_large_decimal_magnitude_not_rounded_by_rendering():

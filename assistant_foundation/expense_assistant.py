@@ -19,7 +19,7 @@ from .intent_provider import ProviderFailure
 from .expense_periods import map_period, PeriodError, MONTHS
 from .expense_language import simple_selection, resolve_merchant, MerchantAmbiguity, requests_measurement
 from .evidence_reader import EvidenceReadError
-from .currency_policy import denomination
+from .currency_policy import expense_denomination as denomination
 from .item_assistant import select_items, calculate_items, render_items
 from .expense_tools import ExpenseToolDispatcher, SCHEMAS, ToolName
 
@@ -110,8 +110,8 @@ def _number(value, lang):
 
 def _money(total, lang, *, mixed=False):
     text = _number(total['value'], lang)
-    if total.get('currency_state') in ('VERIFIED','CONFIGURED_DEFAULT') and total.get('currency'):
-        return text + ' ' + ('€' if total['currency'] == 'EUR' else total['currency'])
+    if total.get('currency_state') in ('VERIFIED','APPLICATION_RECORD','CONFIGURED_DEFAULT') and total.get('currency'):
+        return text + ' ' + total['currency']
     return text + (_say(lang, ' без указанной валюты', ' with no currency specified', ' sin moneda indicada') if mixed else '')
 
 
@@ -299,6 +299,24 @@ def render(selection, tool, warnings, *, question=''):
             text += ' '+_say(lang,'Разные валюты показаны отдельно, без общего итога.', 'Different currencies are shown separately, without a combined total.', 'Las monedas se muestran por separado, sin un total conjunto.')
         if any(code.startswith('INELIGIBLE_AMOUNTS') for code in warnings):
             text += ' '+_say(lang,'Часть расходов без надёжной суммы не учтена.', 'Some expenses with unavailable amounts were excluded.', 'Se excluyeron algunos gastos sin importe fiable.')
+    if not counted_only and selection.intent != 'LIST':
+        coverages = [r['first']['coverage'], r['second']['coverage']] if selection.intent == 'COMPARE' else [coverage]
+        unknown_counts = [sum(e['count'] for e in c.get('exclusions', []) if e['reason'] == 'unknown_expense_currency') for c in coverages]
+        if selection.intent == 'COMPARE' and any(unknown_counts):
+            text += ' '+_say(lang,
+                f'Расходы без указанной валюты исключены по периодам: {unknown_counts[0]} и {unknown_counts[1]}.',
+                f'Expenses with unknown currency excluded per period: {unknown_counts[0]} and {unknown_counts[1]}.',
+                f'Gastos sin moneda indicada excluidos por período: {unknown_counts[0]} y {unknown_counts[1]}.')
+        elif unknown_counts[0]:
+            unknown_count = unknown_counts[0]
+            text += ' '+_say(lang,
+                f'Расходы без указанной валюты не включены в денежные итоги: {unknown_count}.',
+                f'Expenses with unknown currency excluded from monetary totals: {unknown_count}.',
+                f'Gastos sin moneda indicada excluidos de los totales monetarios: {unknown_count}.')
+        if selection.intent == 'COMPARE' and 'CURRENCY_PERIODS_NOT_COMPARABLE' in warnings:
+            text += ' '+_say(lang, 'Валюты периодов различаются или указаны не для всех расходов; денежная разница не рассчитана.',
+                'Period currencies differ or are incomplete; no monetary difference was calculated.',
+                'Las monedas de los períodos difieren o están incompletas; no se calculó una diferencia monetaria.')
     if counted_only and coverage.get('count_excluded_records',0):
         text += ' '+_say(lang,'Некоторые записи с некорректными данными не учтены.', 'Some invalid records were excluded.', 'Se excluyeron algunos registros no válidos.')
     if 'PAGE_ONLY' in warnings and selection.intent in ('LIST','GROUP'):

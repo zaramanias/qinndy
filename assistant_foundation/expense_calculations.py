@@ -1,7 +1,8 @@
 """Small scoped expense calculations for MVP; no SQL, provider or item inference.
 
-UNKNOWN buckets are nominal recorded-amount sums, NOT verified monetary totals.
-Known currencies are never combined. Inputs/IDs are internal backend contracts.
+UNKNOWN currency rows are excluded from monetary results with coverage.
+Known currencies are never combined; snapshots are not OCR verification.
+Inputs/IDs are internal backend contracts.
 """
 from dataclasses import asdict, dataclass
 from datetime import date
@@ -14,7 +15,7 @@ from categories import normalize_category
 from .service import alias_key, decimal_value
 from .evidence_reader import EvidenceReader, EvidenceReadError, _number, _page
 from .evidence_models import ExpenseEvidence
-from .currency_policy import denomination
+from .currency_policy import expense_denomination as denomination
 
 MAX_CURRENCIES = 20
 MAX_TRACE_IDS = 20
@@ -57,14 +58,14 @@ class Coverage:
     complete_for_selected_record_scan: bool = True
     complete_history: Literal[False] = False
     item_completeness: Literal['NOT_ASSESSED'] = 'NOT_ASSESSED'
-    eligibility_policy: str = 'current_bound_expense_nonnegative_decimal_v1'
+    eligibility_policy: str = 'current_bound_expense_nonnegative_known_currency_v2'
     limitations: tuple[str, ...] = ('RECORDED_EXPENSES_ONLY', 'ITEM_COMPLETENESS_NOT_CLAIMED')
 
 
 @dataclass(frozen=True)
 class CurrencyTotal:
     currency: str | None
-    currency_state: Literal['VERIFIED', 'CONFIGURED_DEFAULT', 'UNKNOWN']
+    currency_state: Literal['VERIFIED', 'APPLICATION_RECORD', 'UNKNOWN']
     value: str
     count: int
     expense_ids_sample: tuple[int, ...]
@@ -92,7 +93,7 @@ class RankedExpense:
 @dataclass(frozen=True)
 class CurrencyRanking:
     currency: str | None
-    currency_state: Literal['VERIFIED', 'CONFIGURED_DEFAULT', 'UNKNOWN']
+    currency_state: Literal['VERIFIED', 'APPLICATION_RECORD', 'UNKNOWN']
     rows: tuple[RankedExpense, ...]
     total_eligible_records: int
     has_more: bool
@@ -106,7 +107,7 @@ class TopExpenses:
     rankings: tuple[CurrencyRanking, ...]
     limit_per_currency: int
     offset_per_currency: int
-    ranking_policy: str = 'separate_currency_rankings; UNKNOWN_is_nominal_only'
+    ranking_policy: str = 'separate_currency_rankings; UNKNOWN_excluded'
 
 
 @dataclass(frozen=True)
@@ -143,13 +144,13 @@ class LargestGroups:
     group_by: Literal['merchant', 'category']
     groups: tuple[RankedGroup, ...]
     limit_per_currency: int
-    ranking_policy: str = 'separate_currency_rankings; UNKNOWN_is_nominal_only'
+    ranking_policy: str = 'separate_currency_rankings; UNKNOWN_excluded'
 
 
 @dataclass(frozen=True)
 class CurrencyChange:
     currency: str | None
-    currency_state: Literal['VERIFIED', 'CONFIGURED_DEFAULT', 'UNKNOWN']
+    currency_state: Literal['VERIFIED', 'APPLICATION_RECORD', 'UNKNOWN']
     first_value: str
     second_value: str
     difference: str
@@ -193,8 +194,8 @@ def _currency_metadata(entries):
     sources = {denomination(row.currency)[2] for row, _ in entries}
     if sources == {'verified_evidence'}:
         return 'VERIFIED', 'verified_evidence'
-    if 'configured_default' in sources:
-        return 'CONFIGURED_DEFAULT', 'configured_default' if len(sources) == 1 else 'verified_and_configured_default'
+    if 'ACCOUNT_PRIMARY' in sources:
+        return 'APPLICATION_RECORD', 'ACCOUNT_PRIMARY' if len(sources) == 1 else 'application_and_verified_evidence'
     return 'UNKNOWN', 'unknown'
 
 
@@ -241,8 +242,10 @@ def _summarize(rows, period, filters):
         if reason is None:
             try:
                 currency = _currency(row)
+                if currency is None:
+                    reason = 'unknown_expense_currency'
             except CalculationError:
-                reason = 'invalid_verified_currency' if row.currency.status == 'VERIFIED' else 'invalid_default_currency_configuration'
+                reason = 'invalid_verified_currency' if row.currency.status == 'VERIFIED' else 'invalid_application_currency'
         if reason is not None:
             excluded.setdefault(reason, []).append(row.expense_id)
         else:
@@ -253,11 +256,11 @@ def _summarize(rows, period, filters):
     limitations = ['RECORDED_EXPENSES_ONLY','ITEM_COMPLETENESS_NOT_CLAIMED']
     if None in buckets:
         limitations.append('UNKNOWN_CURRENCY_NOMINAL_ONLY; NOT_VERIFIED_MONETARY_TOTAL')
-    if any(denomination(row.currency)[2] == 'configured_default' for entries in buckets.values() for row, _ in entries):
-        limitations.append('CURRENCY_CONFIGURED_DEFAULT_NOT_OCR_VERIFIED')
+    if 'unknown_expense_currency' in excluded:
+        limitations.append('UNKNOWN_CURRENCY_EXCLUDED')
     if len(buckets) > 1:
         limitations.append('NO_COMBINED_TOTAL_OR_CROSS_CURRENCY_RANK')
-    if excluded:
+    if any(reason != 'unknown_expense_currency' for reason in excluded):
         limitations.append('INELIGIBLE_AMOUNTS_EXCLUDED; TOTALS_ARE_PARTIAL')
     coverage = Coverage(len(rows), expense_count, included, len(rows)-included, len(rows)-expense_count,
                         tuple(Exclusion(reason,len(ids),tuple(sorted(ids)[:MAX_TRACE_IDS])) for reason,ids in sorted(excluded.items())),
@@ -270,8 +273,8 @@ class ExpenseCalculations:
     """Backend supplies an authenticated EvidenceReader; model cannot set scope.
 
     Explicit expense currency comes from its DTO, never from model overrides.
-    Absent currency may use the labelled application default. Source DTOs remain
-    unchanged; item currency is never propagated to expense totals. No writes.
+    Absent currency is excluded from monetary calculations, never defaulted.
+    Source DTOs remain unchanged; item currency is never propagated to expense totals. No writes.
     """
     def __init__(self, reader):
         if not isinstance(reader, EvidenceReader):
@@ -345,15 +348,19 @@ class ExpenseCalculations:
             a = {x.currency:x for x in first.totals}
             b = {x.currency:x for x in second.totals}
             changes = []
-            for currency in sorted(a.keys() | b.keys(),key=_currency_order):
+            unknown = any(x.reason == 'unknown_expense_currency' for summary in (first, second) for x in summary.coverage.exclusions)
+            comparable = not unknown and (a.keys() == b.keys() or not a or not b)
+            # Empty period is a real zero only when no monetary rows were excluded.
+            comparable = comparable and not (first.coverage.money_excluded_records or second.coverage.money_excluded_records)
+            for currency in sorted(a.keys() | b.keys(),key=_currency_order) if comparable else ():
                 av = Decimal(a[currency].value) if currency in a else Decimal(0)
                 bv = Decimal(b[currency].value) if currency in b else Decimal(0)
                 delta = bv-av
                 reason = 'unknown_currency_nominal_only' if currency is None else 'zero_base' if av == 0 else None
                 percent = None if reason else format((delta/av*100).quantize(Decimal('0.01'),rounding=ROUND_HALF_UP),'f')
                 parts = [x[currency] for x in (a,b) if currency in x]
-                state = 'UNKNOWN' if currency is None else 'CONFIGURED_DEFAULT' if any(x.currency_state == 'CONFIGURED_DEFAULT' for x in parts) else 'VERIFIED'
-                source = parts[0].currency_source if len({x.currency_source for x in parts}) == 1 else 'verified_and_configured_default'
+                state = 'APPLICATION_RECORD' if any(x.currency_state == 'APPLICATION_RECORD' for x in parts) else 'VERIFIED'
+                source = parts[0].currency_source if len({x.currency_source for x in parts}) == 1 else 'application_and_verified_evidence'
                 changes.append(CurrencyChange(currency,state,format(av,'f'),format(bv,'f'),
                                               format(delta,'f'),percent,reason,
                                               'RECORDED_EXPENSE_TOTALS' if currency else 'RECORDED_NOMINAL_AMOUNTS',source))
