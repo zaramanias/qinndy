@@ -97,6 +97,7 @@ def test_real_auth_dependency_scope(database,monkeypatch):
 def test_provider_transport_no_tools_or_secrets(monkeypatch):
  import io
  from assistant_foundation import intent_provider as p
+ monkeypatch.setattr(p.time,'monotonic',lambda:255.2)
  monkeypatch.setenv('OPENAI_API_KEY','fixture-secret');monkeypatch.setenv('QINNDY_ASSISTANT_MODEL','gpt-5.4-mini')
  envelope={'status':'completed','output':[{'type':'message','role':'assistant','content':[{'type':'output_text','text':json.dumps(payload())}]}]}
  with patch.object(p,'urlopen',return_value=io.BytesIO(json.dumps(envelope).encode())) as request:
@@ -105,7 +106,7 @@ def test_provider_transport_no_tools_or_secrets(monkeypatch):
  assert 'tools' not in body and body['store'] is False
  assert 'fixture-secret' not in json.dumps(body)
  assert body['text']['format']['strict'] is True
- assert request.call_args.kwargs['timeout']==45
+ assert 45-1e-6 <= request.call_args.kwargs['timeout'] <= 45
 
 def test_prompt_v2_examples_do_not_replace_validation(database):
  from assistant_foundation.product_assistant import INSTRUCTIONS
