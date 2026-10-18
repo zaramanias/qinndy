@@ -51,6 +51,7 @@ def client(tmp_path,monkeypatch):
     db.init_db()
     with closing(db.get_connection()) as c,c:
         c.execute("INSERT INTO users(id,username,name,password_hash) VALUES (1,'test','Test','unused')")
+    db.set_account_currency(1, 'EUR')
     headers={'Authorization':'Bearer '+issue_api_token(1)['access_token']}
     return TestClient(api_app.app),headers
 

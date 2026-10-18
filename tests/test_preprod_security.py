@@ -16,6 +16,7 @@ def api(tmp_path,monkeypatch):
     with closing(db.get_connection()) as c,c:
         c.execute("INSERT INTO users(id,username,name,email,password_hash) VALUES(1,'a','A','a@example.test','unused'),(2,'b','B','b@example.test','unused')")
         c.execute("INSERT INTO expenses(id,user_id,date,company,category,amount,filename) VALUES(7,2,'2026-10-01','Private B','home',21.98,'private.jpg')")
+    db.set_account_currency(1, 'EUR')
     headers={'Authorization':'Bearer '+api_auth.issue_api_token(1)['access_token']}
     with TestClient(api_app.app,raise_server_exceptions=False) as client:
         yield client,headers

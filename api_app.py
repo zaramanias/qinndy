@@ -16,7 +16,7 @@ from api_models import CreateExpenseRequest, SetAccountCurrencyRequest
 from api_models import CategoryMetadata
 from api_models import (PasswordResetStartRequest, PasswordResetStartResponse,
                         PasswordResetVerifyRequest, PasswordResetVerifyResponse)
-from api_auth import get_current_user_id
+from api_auth import get_current_user_id, require_account_currency
 from api_models import (RegistrationStartRequest, RegistrationStartResponse,
                         RegistrationVerifyRequest, RegistrationVerifyResponse)
 from fastapi.exceptions import RequestValidationError
@@ -308,9 +308,11 @@ def confirm_pending_receipt(pending_id: str, request: ConfirmReceiptRequest,
         result = lifecycle.confirm_api_pending_receipt(
             user_id, pending_id, _RECEIPT_STORAGE_ROOT / str(user_id),
             ReceiptResult(**request.model_dump(exclude={"confirm_duplicate"})),
-            confirm_duplicate=request.confirm_duplicate,
+            confirm_duplicate=request.confirm_duplicate, enforce_account_currency=True,
         )
         return ConfirmReceiptResponse(**result)
+    except HTTPException:
+        raise
     except lifecycle.PendingReceiptUnavailableError:
         raise HTTPException(404, detail="Pending receipt not found") from None
     except lifecycle.PendingReceiptConflictError:
@@ -370,6 +372,7 @@ def delete_expense(expense_id: int, user_id: int = Depends(get_current_user_id))
 def create_expense(request: CreateExpenseRequest, user_id: int = Depends(get_current_user_id)):
     import api_expense_service as service
 
+    require_account_currency(user_id)
     try:
         expense = service.create_api_expense(user_id, **request.model_dump())
     except service.ExpenseDuplicateError:

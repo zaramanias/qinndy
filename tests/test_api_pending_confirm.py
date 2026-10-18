@@ -29,6 +29,7 @@ class ApiPendingConfirmTests(unittest.TestCase):
             for uid in (1, 2):
                 conn.execute('INSERT INTO users(id,username,name,password_hash) VALUES (?,?,?,?)',
                              (uid, str(uid), 'Test', 'unused'))
+        db.set_account_currency(1, 'EUR')
         self.headers = {'Authorization': 'Bearer ' + issue_api_token(1)['access_token']}
         self.other = {'Authorization': 'Bearer ' + issue_api_token(2)['access_token']}
         self.file = self.root / 'users' / '1' / 'private.jpg'
@@ -57,7 +58,7 @@ class ApiPendingConfirmTests(unittest.TestCase):
             self.assertEqual(response.status_code, 200)
             expected = {'status': 'ok', 'duplicate_purchase': False, 'receipt': self.body}
             self.assertEqual(response.json(), expected)
-            confirm.assert_called_once_with(1, 'opaque', self.file.parent, ReceiptResult(**self.body), confirm_duplicate=False)
+            confirm.assert_called_once_with(1, 'opaque', self.file.parent, ReceiptResult(**self.body), confirm_duplicate=False, enforce_account_currency=True)
         self.assertEqual(self.post().json(), expected)
         self.assertEqual(self.post().status_code, 200)
         different = self.post(dict(self.body, total=20))

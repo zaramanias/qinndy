@@ -24,6 +24,7 @@ class ExpenseCreateTests(unittest.TestCase):
             for uid in (1, 2):
                 conn.execute('INSERT INTO users(id,username,name,password_hash) VALUES (?,?,?,?)',
                              (uid, str(uid), 'Test', 'unused'))
+        db.set_account_currency(1, 'EUR')
         self.body = dict(merchant='Shop', category='clothing', total=12.5, date='2026-09-23')
         self.headers = {'Authorization': 'Bearer ' + issue_api_token(1)['access_token']}
         self.client = self.enterContext(TestClient(app))
@@ -62,7 +63,7 @@ class ExpenseCreateTests(unittest.TestCase):
             response = self.post()
             create.assert_called_once_with(1, **self.body, confirm_duplicate=False)
         self.assertEqual(response.status_code, 201)
-        self.assertEqual(response.json(), dict(self.body, id=response.json()['id'], filename='manual 2026-09-23', currency=None, currency_source=None))
+        self.assertEqual(response.json(), dict(self.body, id=response.json()['id'], filename='manual 2026-09-23', currency='EUR', currency_source='ACCOUNT_PRIMARY'))
 
     def test_api_duplicate(self):
         self.assertEqual(self.post().status_code, 201)

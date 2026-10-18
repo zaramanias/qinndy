@@ -215,6 +215,9 @@ def test_item_api_authenticated_scope_and_lazy_provider(path,monkeypatch):
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
     monkeypatch.setattr(db,'DB_PATH',str(path))
+    with sqlite3.connect(path) as conn:
+        conn.execute('CREATE TABLE users(id INTEGER PRIMARY KEY,email TEXT,name TEXT,primary_currency TEXT)')
+        conn.executemany('INSERT INTO users VALUES(?,?,?,?)', [(7,'a@example.test','A','EUR'), (8,'b@example.test','B','EUR')])
     monkeypatch.setattr(api_auth,'resolve_api_token',lambda token:{'A':7,'B':8}.get(token))
     # Admission itself covered by the existing SQLite security regressions;
     # this fixture only contains evidence tables.
