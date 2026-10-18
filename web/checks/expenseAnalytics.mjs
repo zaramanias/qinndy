@@ -4,7 +4,7 @@ import ts from 'typescript'
 const source = fs.readFileSync(new URL('../src/data/expenseAnalytics.ts', import.meta.url), 'utf8')
 const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext } }).outputText
 const { expenseAnalytics, expenseShare } = await import('data:text/javascript;base64,' + Buffer.from(js).toString('base64'))
-const row = (id, total, category, date = '2026-09-01') => ({ id, total, category, date, merchant: 'Shop', filename: 'manual' })
+const row = (id, total, category, date = '2026-09-01') => ({ id, total, category, date, merchant: 'Shop', filename: 'manual', currency: 'EUR', currency_source: 'ACCOUNT_PRIMARY' })
 const rows = [row(1, 100, 'a'), row(2, -50, 'b'), row(3, 20, 'c'), row(4, 10, 'd'), row(5, 5, 'e'), row(6, 1, 'f'), row(7, 999, 'a', '2026-08-31'), row(8, 2, 'c', '2026-09-30'), row(9, 999, 'a', '2026-10-01')]
 const original = JSON.stringify(rows)
 const result = expenseAnalytics(rows, '2026-09')
@@ -23,7 +23,7 @@ for (const totals of [[], [0], [-2], [2, -2]]) {
  const data = expenseAnalytics(totals.map((v, i) => row(i, v, String(i))), '2026-09')
  assert.deepEqual(data.segments, [])
  assert.equal(data.topShare, null)
- assert.ok(Number.isFinite(data.average))
+ assert.ok(totals.length ? Number.isFinite(data.average) : data.average === null)
  assert.ok(data.categories.every(c => c.percentage === null))
 }
 assert.equal(expenseShare(-5, 10), -50)

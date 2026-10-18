@@ -13,7 +13,7 @@ import { Header } from './components/Header'
 import { ExpenseDetailPage } from './pages/ExpenseDetailPage'
 import { ExpensesPage } from './pages/ExpensesPage'
 import { HomePage } from './pages/HomePage'
-import { homeData } from './data/homeData'
+import { homeData, money } from './data/homeData'
 import { getExpenses } from './api/expenses'
 import type { Expense } from './api/expenses'
 import { ApiError } from './api/client'
@@ -94,13 +94,13 @@ function AuthenticatedHome({ user, logout, busy, invalidate, changeCurrency }: {
     {page !== 'Загрузить чек' && (pendingError || pendingReceipts.length > 0) && <div className="container pending-receipts">
       {pendingError && <AuthMessage variant="info">{pendingError} <button onClick={() => setPendingAttempt(value => value + 1)}>Повторить</button></AuthMessage>}
       {pendingReceipts.length > 0 && <AuthMessage variant="info">Незавершённые чеки
-        <ul>{pendingReceipts.map(receipt => <li key={receipt.pending_receipt_id}><button className="text-action" onClick={() => openPending(receipt)}>Продолжить: {receipt.analysis.receipt.merchant || 'Чек'} · {receipt.analysis.receipt.total.toFixed(2)} €{receipt.analysis.receipt.date ? ' · ' + receipt.analysis.receipt.date : ''}</button></li>)}</ul>
+        <ul>{pendingReceipts.map(receipt => <li key={receipt.pending_receipt_id}><button className="text-action" onClick={() => openPending(receipt)}>Продолжить: {receipt.analysis.receipt.merchant || 'Чек'} · {money(receipt.analysis.receipt.total, user.primary_currency)} (предварительно, валюта аккаунта){receipt.analysis.receipt.date ? ' · ' + receipt.analysis.receipt.date : ''}</button></li>)}</ul>
       </AuthMessage>}
     </div>}
     <div hidden={page !== 'Расходы' || Boolean(selected) || adding}>
       <ExpensesPage onAdd={() => { interacted.current = true; setAdding(true); setNotice('') }} expenses={expenses} loading={state === 'loading'} error={error} onRetry={retry} onOpen={expense => { setSelected(expense); setNotice('') }} />
     </div>
-    {page === 'Расходы' && adding && <AddExpensePage invalidate={invalidate} onGuard={onGuard} onCancel={() => { leaveDetail() }}
+    {page === 'Расходы' && adding && <AddExpensePage currency={user.primary_currency} invalidate={invalidate} onGuard={onGuard} onCancel={() => { leaveDetail() }}
       onCreated={expense => { setExpenses(rows => [expense, ...rows.filter(row => row.id !== expense.id)]); setAdding(false); setGuard({ dirty: false, busy: false }); setNotice('Расход добавлен.'); retry() }} />}
     {page === 'Расходы' && selected && <ExpenseDetailPage key={selected.id} expense={selected} invalidate={invalidate} onGuard={onGuard}
       onBack={() => { if (leaveDetail()) retry() }}

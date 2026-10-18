@@ -76,7 +76,7 @@ export function ExpenseDetailPage({ expense, onBack, onSaved, onRemoved, invalid
             {!Object.hasOwn(categoryStyles, expense.category) && <option value={expense.category}>{categoryLabel(expense.category)}</option>}
             {Object.keys(categoryStyles).map(id => <option key={id} value={id}>{categoryLabel(id)}</option>)}
           </select></div></label>
-          <div className="detail-fields"><label>Сумма<input type="number" step="any" required value={total} onChange={e => setTotal(e.target.value)} /></label>
+          <div className="detail-fields"><label>Сумма ({expense.currency ?? '—'})<input type="number" step="any" required value={total} onChange={e => setTotal(e.target.value)} /></label>
           <label>Дата<input type="date" required value={date} onChange={e => setDate(e.target.value)} /></label></div>
           <button className="detail-save" disabled={!dirty} type="submit">{busy === 'save' ? 'Сохраняем…' : 'Сохранить'}</button>
         </fieldset>

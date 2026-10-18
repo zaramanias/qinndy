@@ -1,3 +1,4 @@
+import { currencySummary } from '../data/expenseAnalytics'
 import { useState } from 'react'
 import type { Expense } from '../api/expenses'
 import { Icon } from '../components/Icon'
@@ -18,7 +19,7 @@ export function ExpensesPage({ expenses, loading, error, onRetry, onOpen, onAdd 
   const filtered = filterExpenses(expenses, { search, category, month })
   const changed = Boolean(search || category || month)
   const reset = () => { setSearch(''); setCategory(''); setMonth('') }
-  const total = filtered.reduce((sum, expense) => sum + expense.total, 0)
+  const summary = currencySummary(filtered)
   return <main className="container expenses-page">
     <div className="expenses-heading"><div className="greeting"><h1>Расходы</h1><p>Все ваши операции в одном месте</p></div><button className="expenses-add" onClick={onAdd}>Добавить расход</button></div>
     <div className="card expense-filters">
@@ -36,11 +37,12 @@ export function ExpensesPage({ expenses, loading, error, onRetry, onOpen, onAdd 
     {error && <AuthMessage variant="info">{error} <button onClick={onRetry}>Повторить</button></AuthMessage>}
     <section className="card expenses-list" aria-label="Список расходов" aria-busy={loading}>
       {loading ? <div className="expenses-empty" role="status">Загружаем расходы…</div> : !error && <>
-        <div className="expenses-results" role="status"><strong>Найдено: {filtered.length}</strong>{changed && Number.isFinite(total) && <span>{money(total)}</span>}</div>
+        <div className="expenses-results" role="status"><strong>Найдено: {filtered.length}</strong>{changed && <span>{money(summary.total, summary.currency)}</span>}</div>
+        {summary.notice && <AuthMessage variant="info">{summary.notice}</AuthMessage>}
         {filtered.length ? <ul>{filtered.map(expense => <li key={expense.id}><button className="expense-open" onClick={() => onOpen(expense)}>
           <CategoryBadge category={expense.category} />
           <div className="expenses-description"><strong>{expense.merchant}</strong><p>{categoryLabel(expense.category)} · {shortDate(expense.date)}</p></div>
-          <strong className="expenses-amount">{money(expense.total)}</strong>
+          <strong className="expenses-amount">{money(expense.total, expense.currency)}</strong>
         </button></li>)}</ul> : <div className="expenses-empty"><p>{expenses.length ? 'По выбранным фильтрам расходов нет' : 'Пока нет расходов'}</p>{changed && <button className="text-action" onClick={reset}>Сбросить фильтры</button>}</div>}
       </>}
     </section>

@@ -12,8 +12,8 @@ const today = () => {
   const date = new Date()
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 }
-export function AddExpensePage({ onCancel, onCreated, invalidate, onGuard }: {
-  onCancel: () => void; onCreated: (expense: Expense) => void; invalidate: () => void
+export function AddExpensePage({ onCancel, onCreated, invalidate, onGuard, currency }: {
+  currency: string | null; onCancel: () => void; onCreated: (expense: Expense) => void; invalidate: () => void
   onGuard: (dirty: boolean, busy: boolean) => void
 }) {
   const [initialDate] = useState(today)
@@ -35,7 +35,7 @@ export function AddExpensePage({ onCancel, onCreated, invalidate, onGuard }: {
   const submit = async () => {
     if (lock.current) return
     if (!merchant.trim() || !Object.hasOwn(categoryStyles, category) || !total.trim() || !Number.isFinite(Number(total)) || Number(total) < 0.01 || !date) {
-      setMessage({ text: 'Укажите магазин, категорию, дату и сумму не менее 0,01 €.', variant: 'error' }); return
+      setMessage({ text: `Укажите магазин, категорию, дату и сумму не менее 0,01 ${currency ?? '—'}.`, variant: 'error' }); return
     }
     lock.current = true; setBusy(true); setMessage(null)
     const fields = { merchant: merchant.trim(), category, total: Number(total), date }
@@ -64,7 +64,7 @@ export function AddExpensePage({ onCancel, onCreated, invalidate, onGuard }: {
             <option value="" disabled>Выберите категорию</option>
             {Object.keys(categoryStyles).map(id => <option key={id} value={id}>{categoryLabel(id)}</option>)}
           </select></div></label>
-          <div className="detail-fields"><label>Сумма<input type="number" min="0.01" step="any" required value={total} onChange={e => setTotal(e.target.value)} /></label>
+          <div className="detail-fields"><label>Сумма ({currency ?? '—'})<input type="number" min="0.01" step="any" required value={total} onChange={e => setTotal(e.target.value)} /></label>
           <label>Дата<input type="date" required value={date} onChange={e => setDate(e.target.value)} /></label></div>
           <div className="add-expense-actions"><button className="detail-save" type="submit">{busy ? 'Добавляем…' : 'Добавить расход'}</button><button type="button" onClick={onCancel}>Отменить</button></div>
         </fieldset>
