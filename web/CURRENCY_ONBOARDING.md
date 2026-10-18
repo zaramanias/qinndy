@@ -40,19 +40,47 @@ QINNDY_BROWSER_EXECUTABLE=/path/to/chrome \
 node checks/currencyOnboarding.browser.mjs
 ```
 
-## Remaining currency display blockers (unchanged in this stage)
+## Currency-aware expense rendering
 
-- `src/data/homeData.ts`: money() hardcodes EUR; home aggregation ignores currency.
-- `src/pages/HomePage.tsx`: totals/average/categories/recent amounts use money().
-- `src/pages/AnalyticsPage.tsx`: totals/categories/largest use money().
-- `src/pages/ExpensesPage.tsx`: history and filtered total use money().
-- `src/pages/AddExpensePage.tsx`: validation text labels amounts in EUR.
-- `src/App.tsx`: pending receipt summary hardcodes the euro symbol.
-- `src/api/expenses.ts`: Expense DTO does not expose nullable currency/source.
-- `src/data/expenseAnalytics.ts`: aggregation does not partition currencies.
+Expense GET/create/PATCH share strict parseExpense(): missing nullable currency
+and source fields become null; unsupported codes reject the DTO through the
+existing error flow. The picker whitelist is reused. Account currency never
+labels persisted legacy data.
 
-No new currency fallback is added; legacy records are never relabelled here.
-These display/aggregation paths need separate currency-aware work. Streamlit
-still has no selection UI and direct DB insert paths. Backend gate, error-code
-recovery for older clients and rollout policy remain separate work; this change
-does not authorize production activation or enforce the backend gate.
+expenseAnalytics.ts provides one currencySummary() used by monthly analytics
+and filtered history. One known code includes only rows of that currency in
+total, average, categories, shares and ranking. UNKNOWN entries are excluded
+with a visible count; operation count still includes them. Multiple known codes
+disable combined monetary results and rankings with an explicit notice. Empty
+and UNKNOWN-only have null total/average, with distinct empty/unknown messages.
+Finite checks retain fail-closed behavior for numeric overflow. No FX.
+
+The shared money(amount, currency) formatter uses codes: 12,50 GBP; an individual
+UNKNOWN is 12,50 —. A null aggregate is —. Home's previous month is evaluated
+independently. Recent/history rows retain their own codes even for mixed sets.
+Edit labels use the persisted row currency. Only NEW form labels use account
+currency; create/PATCH payloads do not send currency/source.
+
+Pending summary is explicitly preliminary and shows current account currency,
+which the backend reads at confirmation time. It is not receipt/OCR evidence
+and may change if account settings change before confirmation.
+
+Additional checks:
+
+```sh
+node checks/expenseAnalytics.mjs
+node checks/currencyRendering.mjs
+# With local Vite and existing browser tools as above:
+node checks/currencyRendering.browser.mjs
+```
+
+The former hardcoded euro display paths in homeData, HomePage, AnalyticsPage,
+ExpensesPage, AddExpensePage and App pending summary are replaced. The euro
+symbol remains only in the EUR option's display name in auth/currencies.ts.
+
+## Remaining rollout boundaries
+
+Streamlit still has no selection UI and direct DB insert paths. Backend gate,
+error-code recovery for older clients and rollout policy remain separate work.
+This change does not authorize production activation or enforce a backend gate.
+Legacy currencies cannot be reconstructed from current account preferences.
