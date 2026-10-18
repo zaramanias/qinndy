@@ -143,6 +143,7 @@ def test_all_expense_tools_use_snapshot_not_configured_default(account_db,intent
 
 def test_api_uses_authenticated_scope_and_does_not_create_provider(client,monkeypatch):
     import api_expense_assistant as route
+    db.set_account_currency(1, 'EUR')
     seed('GBP',10);seed(None,999);seed('EUR',9999,uid=2)
     create=Mock(side_effect=AssertionError('no real provider'))
     monkeypatch.setattr(route,'create_provider',create)

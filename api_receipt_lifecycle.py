@@ -193,7 +193,7 @@ def _saved_confirmation_matches(expense, row, receipt, prediction):
     return True
 
 
-def confirm_api_pending_receipt(user_id, pending_id, storage_root, final_receipt, *, confirm_duplicate=False):
+def confirm_api_pending_receipt(user_id, pending_id, storage_root, final_receipt, *, confirm_duplicate=False, enforce_account_currency=False):
     row = db.get_api_pending_receipt(user_id, pending_id)
     if row is None or row["state"] == "cancelling":
         raise PendingReceiptUnavailableError()
@@ -245,6 +245,11 @@ def confirm_api_pending_receipt(user_id, pending_id, storage_root, final_receipt
     if not recovering:
         duplicate = db.receipt_duplicate_policy(user_id, receipt.date, receipt.merchant, receipt.total,
                                                 analysis_data.get("receipt_identity"))[0] != "distinct"
+    # HTTP-only enforcement: completed replays and saved recovery above remain
+    # available; a rejected new attempt must not acquire a confirmation claim.
+    if enforce_account_currency:
+        from api_auth import require_account_currency
+        require_account_currency(user_id)
     claim_json = _confirmation_json({
         "version": 1, "claim_id": secrets.token_urlsafe(32),
         "claimed_at": datetime.now(timezone.utc).isoformat(),

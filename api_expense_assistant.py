@@ -4,7 +4,7 @@ import json
 
 import anyio
 from fastapi import APIRouter, Depends
-from api_auth import get_current_user_id
+from api_auth import require_account_currency
 from fastapi.responses import JSONResponse
 from pydantic import Field, JsonValue, StrictStr, StrictInt
 
@@ -46,7 +46,7 @@ def _provider_failure(calculations):
 @router.post('/assistant/expenses',response_model=ExpenseAssistantResponse,
              responses={401:{'description':'Existing Bearer auth required'},413:{'description':'Body too large'},
                         422:{'description':'Invalid message/extra fields'},502:{'description':'Invalid provider output'},503:{'description':'Assistant/tool unavailable'}})
-async def expense_assistant(body:AssistantRequest,calculations:Annotated[ExpenseCalculations,Depends(get_expense_calculations)],user_id:Annotated[int,Depends(get_current_user_id)]):
+async def expense_assistant(body:AssistantRequest,user_id:Annotated[int,Depends(require_account_currency)],calculations:Annotated[ExpenseCalculations,Depends(get_expense_calculations)]):
     from api_admission import admit_assistant
     lease=admit_assistant(user_id)
     class LazyProvider:

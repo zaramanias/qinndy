@@ -5,7 +5,7 @@ import secrets
 from datetime import datetime, timedelta, timezone
 from typing import Annotated
 
-from fastapi import Header, HTTPException
+from fastapi import Depends, Header, HTTPException
 
 import db
 
@@ -44,6 +44,26 @@ def get_current_user_id(
             detail="Invalid or expired authentication",
             headers={"WWW-Authenticate": "Bearer"},
         )
+    return user_id
+
+
+def require_account_currency(user_id: Annotated[int, Depends(get_current_user_id)]) -> int:
+    """HTTP preflight only; expense persistence owns the transactional snapshot."""
+    from account_currency import validate_currency
+    try:
+        user = db.get_user_by_id(user_id)
+        if user is not None and user['primary_currency'] is not None:
+            validate_currency(user['primary_currency'])
+    except Exception:
+        raise HTTPException(503, detail="Account settings temporarily unavailable") from None
+    if user is None:
+        raise HTTPException(401, detail="Invalid or expired authentication",
+                            headers={"WWW-Authenticate": "Bearer"})
+    if user['primary_currency'] is None:
+        raise HTTPException(403, detail={
+            "code": "CURRENCY_SELECTION_REQUIRED",
+            "message": "Select a primary currency to continue.",
+        })
     return user_id
 
 

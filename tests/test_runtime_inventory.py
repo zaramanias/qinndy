@@ -68,6 +68,7 @@ with TestClient(api_app.app) as client:
     with db.get_connection() as c:
         migrations.migrate(c)
         c.execute("INSERT INTO users(id,username,name,email,password_hash) VALUES(1,'test','Test','test@example.test',?)",(db.hash_password('password'),))
+    db.set_account_currency(1, 'EUR')
     response=client.post('/auth/login',json={'email':'test@example.test','password':'password'})
     assert response.status_code==200
     headers={'Authorization':'Bearer '+response.json()['access_token']}

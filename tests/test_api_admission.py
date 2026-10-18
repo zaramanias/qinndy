@@ -24,6 +24,8 @@ def api(tmp_path,monkeypatch):
     db.init_db()
     with closing(db.get_connection()) as c,c:
         c.execute("INSERT INTO users(id,username,name,password_hash) VALUES(1,'a','A','unused'),(2,'b','B','unused')")
+    for uid in (1, 2):
+        db.set_account_currency(uid, 'EUR')
     headers={u:{'Authorization':'Bearer '+api_auth.issue_api_token(u)['access_token']} for u in (1,2)}
     provider=Mock();provider.interpret.side_effect=ProviderFailure('no network')
     factory=Mock(return_value=provider)

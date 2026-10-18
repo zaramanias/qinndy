@@ -32,6 +32,13 @@ def test_manual_api_creation_and_reads_are_owner_scoped(client, uid, currency):
     db.set_account_currency(3 - uid, 'CHF')
     auth = headers(uid)
     r = client.post('/expenses?user_id=' + str(3 - uid), headers=auth, json=BODY)
+    if currency is None:
+        assert r.status_code == 403
+        # HTTP gate does not change internal NULL-snapshot policy.
+        eid = db.add_expense(uid, BODY['date'], BODY['merchant'], 'groceries', 3, 'manual internal')
+        row = db.get_user_expense(uid, eid)
+        assert (row['currency'], row['currency_source']) == (None, None)
+        return
     assert r.status_code == 201
     result = r.json()
     assert result['currency'] == currency

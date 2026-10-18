@@ -208,8 +208,9 @@ def test_currency_change_serializes_with_expense_insert(account_db):
     assert saved_currency()[0] == 'EUR'
 
 
-def test_no_money_gate_at_foundation_stage(client):
+def test_missing_currency_requires_selection_before_money_create(client):
     response = client.post('/expenses', headers=headers(), json={
         'merchant': 'Synthetic', 'category': 'home', 'total': 4, 'date': '2030-02-04'})
-    assert response.status_code == 201
+    assert response.status_code == 403
+    assert response.json()['detail']['code'] == 'CURRENCY_SELECTION_REQUIRED'
     assert saved_currency() == (None, None)

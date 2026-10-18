@@ -233,6 +233,8 @@ def api_client(database,monkeypatch):
     from fastapi.testclient import TestClient
     monkeypatch.setattr(db,'DB_PATH',str(database))
     with db.get_connection() as conn:
+        conn.execute('CREATE TABLE users(id INTEGER PRIMARY KEY,email TEXT,name TEXT,primary_currency TEXT)')
+        conn.executemany('INSERT INTO users VALUES(?,?,?,?)', [(10,'a@example.test','A','EUR'), (20,'b@example.test','B','EUR')])
         conn.execute('CREATE TABLE IF NOT EXISTS auth_attempts(scope TEXT NOT NULL,identity TEXT NOT NULL,attempted_at REAL NOT NULL)')
     monkeypatch.setattr(api_auth,'resolve_api_token',lambda token:{'A':10,'B':20}.get(token))
     provider=Mock();provider.interpret.return_value=payload()

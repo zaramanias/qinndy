@@ -97,6 +97,7 @@ class ApiExpenseReceiptTests(unittest.TestCase):
         from dataclasses import asdict
         from receipt_models import ReceiptResult, ReceiptContext
         from receipt_service import ReceiptAnalysis
+        db.set_account_currency(1, 'EUR')
         final = ReceiptResult('Shop', 'clothing', 12, '2026-09-22')
         analysis = ReceiptAnalysis(final, None, (), ReceiptContext())
         (self.storage / 'fresh.jpg').write_bytes(b'new photograph')
