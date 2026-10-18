@@ -17,7 +17,7 @@ import { homeData } from './data/homeData'
 import { getExpenses } from './api/expenses'
 import type { Expense } from './api/expenses'
 import { ApiError } from './api/client'
-function AuthenticatedHome({ user, logout, busy, invalidate }: { user: CurrentUser; logout: () => void; busy: boolean; invalidate: () => void }) {
+function AuthenticatedHome({ user, logout, busy, invalidate, changeCurrency }: { user: CurrentUser; logout: () => void; busy: boolean; invalidate: () => void; changeCurrency: () => void }) {
   const [pendingReceipts, setPendingReceipts] = useState<PreparedReceipt[]>([])
   const [restored, setRestored] = useState<PreparedReceipt | undefined>()
   const [pendingError, setPendingError] = useState('')
@@ -74,8 +74,9 @@ function AuthenticatedHome({ user, logout, busy, invalidate }: { user: CurrentUs
   const [notice, setNotice] = useState('')
   const onAction = async (action: string) => {
     interacted.current = true
-    if (page === 'Загрузить чек' && ['Выйти', 'Главная', 'Расходы', 'Статистика'].includes(action) && !(await receiptFlow.current?.leave())) return
-    if ((selected || adding) && ['Выйти', 'Главная', 'Расходы', 'Загрузить чек', 'Статистика'].includes(action) && !leaveDetail()) return
+    if (page === 'Загрузить чек' && ['Выйти', 'Изменить валюту', 'Главная', 'Расходы', 'Статистика'].includes(action) && !(await receiptFlow.current?.leave())) return
+    if ((selected || adding) && ['Выйти', 'Изменить валюту', 'Главная', 'Расходы', 'Загрузить чек', 'Статистика'].includes(action) && !leaveDetail()) return
+    if (action === 'Изменить валюту') { changeCurrency(); return }
     if (action === 'Выйти') { logout(); return }
     if (action === 'Загрузить чек') { if (page !== 'Загрузить чек') setRestored(undefined); setPage('Загрузить чек'); setNotice(''); return }
     if (action === 'Статистика') { setPage('Статистика'); setNotice(''); return }
@@ -89,7 +90,7 @@ function AuthenticatedHome({ user, logout, busy, invalidate }: { user: CurrentUs
     setSelected(null); setGuard({ dirty: false, busy: false }); setNotice(message); retry()
   }
   return <AppShell>
-    <Header activePage={page} user={data.user} logoutBusy={busy} onAction={onAction} />
+    <Header currency={user.primary_currency} currencyChangeAllowed={user.currency_change_allowed} activePage={page} user={data.user} logoutBusy={busy} onAction={onAction} />
     {page !== 'Загрузить чек' && (pendingError || pendingReceipts.length > 0) && <div className="container pending-receipts">
       {pendingError && <AuthMessage variant="info">{pendingError} <button onClick={() => setPendingAttempt(value => value + 1)}>Повторить</button></AuthMessage>}
       {pendingReceipts.length > 0 && <AuthMessage variant="info">Незавершённые чеки
@@ -113,5 +114,5 @@ function AuthenticatedHome({ user, logout, busy, invalidate }: { user: CurrentUs
 }
 
 export default function App() {
-  return <Session>{(user, logout, busy, invalidate) => <AuthenticatedHome key={user.id} user={user} logout={logout} busy={busy} invalidate={invalidate} />}</Session>
+  return <Session>{(user, logout, busy, invalidate, changeCurrency) => <AuthenticatedHome changeCurrency={changeCurrency} key={user.id} user={user} logout={logout} busy={busy} invalidate={invalidate} />}</Session>
 }
