@@ -27,7 +27,7 @@ def test_local_origin_allowed(client, origin):
     assert response.status_code == 200
     assert response.headers['access-control-allow-origin'] == origin
     assert response.headers['access-control-allow-credentials'] == 'true'
-    for method in ['GET', 'POST', 'PATCH', 'DELETE']:
+    for method in ['GET', 'POST', 'PUT', 'PATCH', 'DELETE']:
         preflight = client.options('/expenses', headers={
             'Origin': origin,
             'Access-Control-Request-Method': method,
@@ -73,8 +73,52 @@ def test_lan_not_allowed_by_default(client):
 
 @pytest.mark.parametrize('origin', ['*', 'http://*.example.com',
     'http://192.168.1.154:5173/path', 'http://user:password@localhost:5173',
-    'http://localhost:99999'])
+    'http://localhost:99999', 'https://qinndy.com*'])
 def test_unsafe_configuration_rejected(monkeypatch, origin):
     monkeypatch.setenv('QINNDY_DEV_CORS_ORIGINS', origin)
     with pytest.raises(ValueError, match='QINNDY_DEV_CORS_ORIGINS'):
         runpy.run_path(str(Path(__file__).resolve().parents[1] / 'api_app.py'))
+
+
+@pytest.mark.parametrize('client', ['https://qinndy.com'], indirect=True)
+def test_configured_web_currency_put_preflight(client):
+    response = client.options('/account/currency', headers={
+        'Origin': 'https://qinndy.com',
+        'Access-Control-Request-Method': 'PUT',
+        'Access-Control-Request-Headers': 'Authorization, Content-Type',
+    })
+    assert response.status_code == 200
+    assert response.headers['access-control-allow-origin'] == 'https://qinndy.com'
+    assert response.headers['access-control-allow-credentials'] == 'true'
+    assert response.headers['access-control-allow-methods'] == 'GET, POST, PUT, PATCH, DELETE, OPTIONS'
+    headers = {value.strip().lower() for value in response.headers['access-control-allow-headers'].split(',')}
+    assert {'authorization', 'content-type'} <= headers
+    assert '*' not in headers
+    # CORS approval does not bypass authentication.
+    unauthenticated = client.put('/account/currency', json={'currency': 'EUR'},
+                                 headers={'Origin': 'https://qinndy.com'})
+    assert unauthenticated.status_code == 401
+    assert unauthenticated.headers['access-control-allow-origin'] == 'https://qinndy.com'
+    for origin in ('https://www.qinndy.com', 'https://unrelated.example.test',
+                   'https://qinndy.com.evil.test', 'http://qinndy.com'):
+        rejected = client.options('/account/currency', headers={
+            'Origin': origin, 'Access-Control-Request-Method': 'PUT',
+            'Access-Control-Request-Headers': 'Authorization, Content-Type',
+        })
+        assert rejected.status_code == 400
+        assert 'access-control-allow-origin' not in rejected.headers
+    rejected_method = client.options('/account/currency', headers={
+        'Origin': 'https://qinndy.com', 'Access-Control-Request-Method': 'TRACE',
+    })
+    assert rejected_method.status_code == 400
+
+
+@pytest.mark.parametrize('client', [' https://qinndy.com, https://dashboard.example.test, '], indirect=True)
+def test_comma_separated_exact_web_origins(client):
+    for origin in ('https://qinndy.com', 'https://dashboard.example.test'):
+        response = client.options('/account/currency', headers={
+            'Origin': origin, 'Access-Control-Request-Method': 'PUT',
+            'Access-Control-Request-Headers': 'Authorization, Content-Type',
+        })
+        assert response.status_code == 200
+        assert response.headers['access-control-allow-origin'] == origin
