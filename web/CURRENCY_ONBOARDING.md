@@ -61,9 +61,10 @@ independently. Recent/history rows retain their own codes even for mixed sets.
 Edit labels use the persisted row currency. Only NEW form labels use account
 currency; create/PATCH payloads do not send currency/source.
 
-Pending summary is explicitly preliminary and shows current account currency,
-which the backend reads at confirmation time. It is not receipt/OCR evidence
-and may change if account settings change before confirmation.
+Web beta is a dashboard only: receipt capture, upload, preparation, pending
+restoration and confirmation are mobile-only. Web does not call receipt lifecycle
+endpoints. Manual Add Expense and read-only access to a saved expense receipt
+image remain available.
 
 Additional checks:
 
@@ -75,7 +76,7 @@ node checks/currencyRendering.browser.mjs
 ```
 
 The former hardcoded euro display paths in homeData, HomePage, AnalyticsPage,
-ExpensesPage, AddExpensePage and App pending summary are replaced. The euro
+ExpensesPage and AddExpensePage are replaced. The euro
 symbol remains only in the EUR option's display name in auth/currencies.ts.
 
 ## Remaining rollout boundaries

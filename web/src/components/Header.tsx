@@ -4,9 +4,9 @@ import './Header.css'
 import { currencyLabel } from '../auth/currencies'
 const navigation: { label: string; icon: IconName }[] = [
   { label: 'Главная', icon: 'home' }, { label: 'Расходы', icon: 'wallet' },
-  { label: 'Статистика', icon: 'chart' }, { label: 'Загрузить чек', icon: 'receipt' },
+  { label: 'Статистика', icon: 'chart' },
 ]
-export function Header({ user, onAction, logoutBusy = false, activePage = 'Главная', currency, currencyChangeAllowed = false }: { user: { name: string; email: string }; currency: string | null; currencyChangeAllowed?: boolean; logoutBusy?: boolean; activePage?: 'Главная' | 'Расходы' | 'Загрузить чек' | 'Статистика'; onAction: (action: string) => void }) {
+export function Header({ user, onAction, logoutBusy = false, activePage = 'Главная', currency, currencyChangeAllowed = false }: { user: { name: string; email: string }; currency: string | null; currencyChangeAllowed?: boolean; logoutBusy?: boolean; activePage?: 'Главная' | 'Расходы' | 'Статистика'; onAction: (action: string) => void }) {
   const [open, setOpen] = useState(false)
   const profile = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
