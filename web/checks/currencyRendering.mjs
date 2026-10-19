@@ -30,8 +30,13 @@ assert.equal(row(null).currency, null)
 for (const currency of ['ZZZ', 'eur', '', 3]) assert.throws(() => row(currency))
 assert.throws(() => parseExpense({ ...raw, currency_source: 3 }))
 const normalize = text => text.replaceAll('\u00a0', ' ')
-assert.equal(normalize(money(12.5, 'EUR')), '12,50 EUR')
-assert.equal(normalize(money(12.5, 'GBP')), '12,50 GBP')
+for (const [code, token] of Object.entries({ EUR: '€', USD: '$', GBP: '£', PLN: 'zł', UAH: '₴', RUB: '₽', TRY: '₺', GEL: '₾', AMD: '֏', AZN: '₼' })) {
+  assert.equal(normalize(money(21.75, code)), `21,75 ${token}`)
+}
+for (const code of ['CHF', 'SEK', 'NOK', 'DKK', 'ISK', 'CZK', 'HUF', 'RON', 'ALL', 'BAM', 'MKD', 'RSD', 'MDL', 'BYN']) {
+  assert.equal(normalize(money(21.75, code)), `21,75 ${code}`)
+}
+for (const code of ['ZZZ', 'eur', '']) assert.equal(money(21.75, code), '21,75 —')
 assert.equal(money(12.5, null), '12,50 —')
 assert.equal(money(null, null), '—')
 for (const currency of ['EUR', 'GBP']) {

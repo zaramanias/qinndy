@@ -8,6 +8,7 @@ const origin = process.env.QINNDY_WEB_CHECK_ORIGIN || 'http://127.0.0.1:5179'
 const parts = Object.fromEntries(new Intl.DateTimeFormat('en', { year: 'numeric', month: '2-digit', timeZone: 'Europe/Madrid' }).formatToParts(new Date()).map(p => [p.type, p.value]))
 const day = `${parts.year}-${parts.month}-15`
 const row = (currency, id = 1, total = 30) => ({ id, date: day, merchant: `Synthetic ${id}`, category: 'groceries', total, filename: 'manual', currency, currency_source: currency ? 'ACCOUNT_PRIMARY' : null })
+const token = code => ({ EUR: '€', USD: '$', GBP: '£', PLN: 'zł' })[code] ?? code ?? '—'
 const pending = [{ pending_receipt_id: 'synthetic-pending', analysis: { receipt: { merchant: 'Synthetic pending', category: 'groceries', total: 3, date: day } } }]
 let passed = 0
 async function flow(rows, check, drafts = []) {
@@ -50,10 +51,13 @@ async function flow(rows, check, drafts = []) {
 const nav = (page, name) => page.getByRole('navigation', { name: 'Основная навигация' }).getByRole('button', { name, exact: true }).click()
 try {
   for (const [name, rows, expected, notice] of [
-    ['GBP', [row('GBP')], '30,00 GBP', null],
-    ['EUR', [row('EUR')], '30,00 EUR', null],
-    ['GBP + UNKNOWN', [row('GBP'), row(null, 2, 999)], '30,00 GBP', 'Без указанной валюты: 1'],
-    ['EUR + UNKNOWN', [row('EUR'), row(null, 2, 999)], '30,00 EUR', 'Без указанной валюты: 1'],
+    ['GBP', [row('GBP')], '30,00 £', null],
+    ['EUR', [row('EUR')], '30,00 €', null],
+    ['USD', [row('USD')], '30,00 $', null],
+    ['PLN', [row('PLN')], '30,00 zł', null],
+    ['CHF', [row('CHF')], '30,00 CHF', null],
+    ['GBP + UNKNOWN', [row('GBP'), row(null, 2, 999)], '30,00 £', 'Без указанной валюты: 1'],
+    ['EUR + UNKNOWN', [row('EUR'), row(null, 2, 999)], '30,00 €', 'Без указанной валюты: 1'],
     ['UNKNOWN', [row(null, 2, 999)], '—', 'Нет расходов с указанной валютой'],
     ['mixed', [row('EUR'), row('GBP', 2, 20)], '—', 'Расходы в разных валютах'],
     ['empty', [], '—', null],
@@ -62,16 +66,16 @@ try {
       assert.equal(await page.locator('.hero-amount').innerText(), expected, name)
       if (notice) assert.ok((await page.locator('.home-page').innerText()).includes(notice))
       for (const e of rows) {
-        const amount = `${e.total.toFixed(2).replace('.', ',')} ${e.currency ?? '—'}`
+        const amount = `${e.total.toFixed(2).replace('.', ',')} ${token(e.currency)}`
         assert.ok((await page.locator('.recent-card').innerText()).includes(amount))
       }
-      assert.ok(!(await page.locator('body').innerText()).includes('€'))
+      if (!rows.some(e => e.currency === 'EUR')) assert.ok(!(await page.locator('body').innerText()).includes('€'))
       await nav(page, 'Расходы')
       const history = page.locator('.expenses-page')
       await page.getByPlaceholder('Поиск по магазину').fill('Synthetic')
       assert.ok((await history.locator('.expenses-results').innerText()).includes(expected))
       if (notice) assert.ok((await history.innerText()).includes(notice))
-      for (const e of rows) assert.ok((await history.innerText()).includes(`${e.total.toFixed(2).replace('.', ',')} ${e.currency ?? '—'}`))
+      for (const e of rows) assert.ok((await history.innerText()).includes(`${e.total.toFixed(2).replace('.', ',')} ${token(e.currency)}`))
       await nav(page, 'Статистика')
       const analytics = page.locator('.analytics-page')
       assert.equal(await analytics.locator('.analytics-summary strong').first().innerText(), expected)
@@ -87,14 +91,14 @@ try {
   }
   // A sole pending mobile receipt must not auto-open a Web confirmation page.
   await flow([row('GBP')], async page => {
-    assert.equal(await page.locator('.hero-amount').innerText(), '30,00 GBP')
+    assert.equal(await page.locator('.hero-amount').innerText(), '30,00 £')
     assert.equal(await page.locator('.pending-receipts').count(), 0)
   }, pending)
   await flow([row('GBP')], async (page, writes) => {
     assert.equal(await page.locator('.pending-receipts').count(), 0)
     await nav(page, 'Расходы')
     await page.getByRole('button', { name: 'Добавить расход', exact: true }).click()
-    await page.getByLabel('Сумма (GBP)', { exact: true }).fill('12.5')
+    await page.getByLabel('Сумма (£)', { exact: true }).fill('12.5')
     await page.getByLabel('Магазин / место').fill('Synthetic new')
     const leaveDialog = page.waitForEvent('dialog')
     const navigation = nav(page, 'Главная')
@@ -110,11 +114,11 @@ try {
     assert.equal(Object.hasOwn(writes[0], 'currency'), false)
     assert.equal(Object.hasOwn(writes[0], 'currency_source'), false)
   }, [...pending, { ...pending[0], pending_receipt_id: 'synthetic-second' }])
-  for (const currency of [null, 'EUR']) {
+  for (const currency of [null, 'EUR', 'USD', 'GBP', 'PLN', 'CHF']) {
     await flow([row(currency)], async page => {
       await nav(page, 'Расходы')
       await page.locator('.expense-open').click()
-      await page.getByLabel(`Сумма (${currency ?? '—'})`, { exact: true }).waitFor()
+      await page.getByLabel(`Сумма (${token(currency)})`, { exact: true }).waitFor()
     })
   }
   await flow([row('ZZZ')], async page => {
