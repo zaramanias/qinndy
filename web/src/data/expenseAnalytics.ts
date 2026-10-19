@@ -1,6 +1,7 @@
 import type { Expense } from '../api/expenses'
+import { currencyDisplay } from '../auth/currencies'
 export const money = (value: number | null, currency: string | null) => value === null ? '—' :
-  `${new Intl.NumberFormat('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value)} ${currency ?? '—'}`
+  `${new Intl.NumberFormat('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value)} ${currencyDisplay(currency)}`
 
 export function currencySummary(rows: Expense[]) {
   const codes = new Set(rows.map(e => e.currency ?? null).filter((c): c is string => c !== null))

@@ -52,6 +52,8 @@ try {
       await picker(page).waitFor()
       assert.equal(await main(page).count(), 0)
       assert.equal(await submit(page).isDisabled(), true)
+      assert.equal(await page.locator('option[value="EUR"]').innerText(), 'EUR — € Euro')
+      assert.equal(await page.locator('option[value="USD"]').innerText(), 'USD — $ US Dollar')
       assert.equal(calls.filter(c => c.path === '/expenses' || c.path.startsWith('/receipts')).length, 0)
       await page.getByLabel('Основная валюта').selectOption('EUR')
       await submit(page).click()

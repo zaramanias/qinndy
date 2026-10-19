@@ -6,13 +6,15 @@ const load = async (file, replace = source => source) => {
   const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext } }).outputText
   return import('data:text/javascript;base64,' + Buffer.from(js).toString('base64'))
 }
-const { currencies } = await load('../src/auth/currencies.ts')
+const { currencies, currencyLabel } = await load('../src/auth/currencies.ts')
 globalThis.__accountCurrencies = currencies
 const auth = await load('../src/api/auth.ts', s => s.replace("import { apiFetch, readJson } from './client'", 'const apiFetch = (...args: unknown[]) => globalThis.__accountFetch(...args); const readJson = async (value: unknown) => value;').replace("import { currencies } from '../auth/currencies'", 'const currencies = globalThis.__accountCurrencies;'))
 delete globalThis.__accountCurrencies
 const base = { id: 1, email: 'synthetic@example.test', name: 'Synthetic' }
 const selected = { ...base, primary_currency: 'EUR', currency_selection_required: false, currency_change_allowed: true }
 assert.deepEqual(Object.keys(currencies), 'EUR USD GBP CHF PLN SEK NOK DKK ISK CZK HUF RON ALL BAM MKD RSD MDL UAH BYN RUB TRY GEL AMD AZN'.split(' '))
+assert.equal(currencyLabel('EUR'), 'EUR — € Euro')
+assert.equal(currencyLabel('USD'), 'USD — $ US Dollar')
 assert.deepEqual(auth.parseCurrentUser(selected), selected)
 assert.equal(auth.needsCurrencySelection(auth.parseCurrentUser(base)), true)
 assert.equal(auth.parseCurrentUser(base).primary_currency, null)

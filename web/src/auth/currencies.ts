@@ -8,3 +8,13 @@ export const currencies = {
   TRY: 'Turkish Lira', GEL: 'Georgian Lari', AMD: 'Armenian Dram', AZN: 'Azerbaijani Manat',
 } as const
 export const currencyLabel = (code: string | null) => code === null ? 'Не выбрана' : `${code} — ${currencies[code as keyof typeof currencies] ?? code}`
+
+// Presentation only: ISO codes remain the account/expense authority.
+const currencySymbols: Partial<Record<keyof typeof currencies, string>> = {
+  EUR: '€', USD: '$', GBP: '£', PLN: 'zł', UAH: '₴', RUB: '₽',
+  TRY: '₺', GEL: '₾', AMD: '֏', AZN: '₼',
+}
+export const currencyDisplay = (code: string | null) => {
+  if (code === null || !Object.hasOwn(currencies, code)) return '—'
+  return currencySymbols[code as keyof typeof currencies] ?? code
+}
