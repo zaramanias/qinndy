@@ -13,13 +13,14 @@ let passed = 0
 async function flow(rows, check, drafts = []) {
   const context = await browser.newContext({ viewport: { width: 393, height: 852 }, timezoneId: 'Europe/Madrid' })
   await context.addInitScript(() => localStorage.setItem('qinndy_access_token', 'synthetic-token'))
-  const writes = []
+  const writes = [], receiptRequests = []
   await context.route('**/*', async route => {
     const request = route.request(), url = new URL(request.url())
     if (url.origin === origin) { await route.continue(); return }
     if (url.origin !== 'http://127.0.0.1:8000') { await route.abort(); return }
     let body = []
     if (url.pathname === '/auth/me') body = { id: 1, email: 'synthetic@example.test', name: 'Synthetic', primary_currency: 'GBP', currency_selection_required: false, currency_change_allowed: false }
+    if (url.pathname.startsWith('/receipts')) receiptRequests.push(url.pathname)
     if (url.pathname === '/receipts/pending') body = drafts
     if (url.pathname === '/expenses') {
       body = rows
@@ -36,7 +37,12 @@ async function flow(rows, check, drafts = []) {
     await page.goto(origin)
     await page.getByRole('navigation', { name: 'Основная навигация' }).waitFor()
     await page.waitForFunction(() => { const home = document.querySelector('.home-page'); return home && !home.innerText.includes('Загружаем расходы') })
+    assert.deepEqual(await page.getByRole('navigation', { name: 'Основная навигация' }).getByRole('button').allTextContents(), ['Главная', 'Расходы', 'Статистика'])
+    assert.equal(await page.locator('input[type="file"], [capture], .pending-receipts, .receipt-upload').count(), 0)
+    assert.equal(await page.getByRole('button', { name: /Загрузить чек|Продолжить:|Подтвердить$/ }).count(), 0)
     await check(page, writes)
+    assert.equal(await page.locator('input[type="file"], [capture], .pending-receipts, .receipt-upload').count(), 0)
+    assert.deepEqual(receiptRequests, [], 'Dashboard must never call receipt lifecycle endpoints')
     assert.deepEqual(errors, [])
     passed++
   } finally { await context.close() }
@@ -79,12 +85,24 @@ try {
       if (name === 'empty') assert.ok((await analytics.innerText()).includes('За этот месяц расходов нет'))
     })
   }
+  // A sole pending mobile receipt must not auto-open a Web confirmation page.
+  await flow([row('GBP')], async page => {
+    assert.equal(await page.locator('.hero-amount').innerText(), '30,00 GBP')
+    assert.equal(await page.locator('.pending-receipts').count(), 0)
+  }, pending)
   await flow([row('GBP')], async (page, writes) => {
-    assert.ok((await page.locator('.pending-receipts').innerText()).includes('3,00 GBP (предварительно, валюта аккаунта)'))
+    assert.equal(await page.locator('.pending-receipts').count(), 0)
     await nav(page, 'Расходы')
     await page.getByRole('button', { name: 'Добавить расход', exact: true }).click()
     await page.getByLabel('Сумма (GBP)', { exact: true }).fill('12.5')
     await page.getByLabel('Магазин / место').fill('Synthetic new')
+    const leaveDialog = page.waitForEvent('dialog')
+    const navigation = nav(page, 'Главная')
+    const dialog = await leaveDialog
+    assert.match(dialog.message(), /несохранённые изменения/)
+    await dialog.dismiss()
+    await navigation
+    assert.equal(await page.getByLabel('Магазин / место').inputValue(), 'Synthetic new')
     await page.locator('.add-expense select').selectOption('groceries')
     await page.locator('.add-expense').getByRole('button', { name: 'Добавить расход', exact: true }).click()
     await page.locator('.notice').filter({ hasText: 'Расход добавлен.' }).waitFor()
@@ -104,5 +122,5 @@ try {
     assert.ok(!(await page.locator('body').innerText()).includes('ZZZ'))
     assert.equal(await page.locator('.hero-amount').innerText(), '—')
   })
-  console.log(`PASS: ${passed} browser flows (Home/history/analytics, UNKNOWN/mixed/empty, new/edit labels, pending currency, unsupported DTO)`)
+  console.log(`PASS: ${passed} browser flows (Home/history/analytics, UNKNOWN/mixed/empty, new/edit labels, dashboard-only navigation/no receipt requests, unsupported DTO)`)
 } finally { await browser.close() }
