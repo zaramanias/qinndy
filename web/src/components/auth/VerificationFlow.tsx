@@ -69,6 +69,6 @@ export function VerificationFlow({ registration, onBack, onComplete, demo = fals
       <button className="auth-primary" disabled={busy} aria-busy={busy} type="submit">{busy ? (step === 1 ? 'Отправляем код…' : 'Сохраняем…') : step === 1 ? 'Получить код' : registration ? 'Создать аккаунт' : 'Сменить пароль'}</button>
     </form>
     {step === 2 && registration && <div className="auth-resend"><button className="auth-link" disabled={busy || seconds > 0} onClick={() => void start()}>Отправить код ещё раз</button>{seconds > 0 && <p>Повторная отправка через {seconds} сек.</p>}</div>}
-    <div className="auth-footer"><button className="auth-link" disabled={busy} onClick={onBack}>Вернуться ко входу</button></div>
+    <div className="auth-footer"><button className="auth-link" disabled={busy} onClick={onBack}>{demo ? 'Вернуться ко входу' : 'Назад'}</button></div>
   </AuthShell>
 }

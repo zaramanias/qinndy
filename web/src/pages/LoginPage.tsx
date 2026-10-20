@@ -4,7 +4,7 @@ import { useRef, useState } from 'react'
 import { AuthShell } from '../components/auth/AuthShell'
 import { AuthField } from '../components/auth/AuthField'
 import { emailError, type AuthView } from '../components/auth/validation'
-export function LoginPage({ email: initialEmail, message, navigate, onLogin }: { email: string; message: string; onLogin?: (email: string, password: string) => Promise<void>; navigate: (view: AuthView) => void }) {
+export function LoginPage({ email: initialEmail, message, navigate, onLogin, onBack }: { email: string; message: string; onBack?: () => void; onLogin?: (email: string, password: string) => Promise<void>; navigate: (view: AuthView) => void }) {
   const [busy, setBusy] = useState(false)
   const lock = useRef(false)
   const [email, setEmail] = useState(initialEmail)
@@ -13,6 +13,7 @@ export function LoginPage({ email: initialEmail, message, navigate, onLogin }: {
   const [variant, setVariant] = useState<AuthMessageVariant>(message ? 'success' : 'info')
   const [notice, setNotice] = useState(message)
   return <AuthShell title="Войти" subtitle="Рады видеть вас снова. Ваши расходы под контролем.">
+    {onBack && <button className="auth-link" disabled={busy} type="button" onClick={onBack}>← На главную</button>}
     {notice && <AuthMessage variant={variant}>{notice}</AuthMessage>}
     <form noValidate onSubmit={async e => {
       e.preventDefault(); if (lock.current) return; setSubmitted(true)
