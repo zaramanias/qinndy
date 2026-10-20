@@ -41,6 +41,7 @@ const picker = page => page.getByRole('heading', { name: 'Выберите ос�
 const main = page => page.getByRole('navigation', { name: 'Основная навигация' })
 const submit = page => page.getByRole('button', { name: 'Подтвердить валюту' })
 const login = async page => {
+  await page.locator('.landing-header').getByRole('button', { name: 'Войти', exact: true }).click()
   await page.getByLabel('Email', { exact: true }).fill('synthetic@example.test')
   await page.getByLabel('Пароль', { exact: true }).fill('synthetic-password')
   await page.getByRole('button', { name: 'Войти', exact: true }).click()
@@ -109,7 +110,7 @@ try {
     await page.goBack(); await picker(page).waitFor()
     assert.equal(await main(page).count(), 0)
     await page.getByRole('button', { name: 'Выйти', exact: true }).click()
-    await page.getByRole('heading', { name: 'Войти', exact: true }).waitFor()
+    await page.getByRole('heading', { name: 'Понимайте, куда уходят деньги.', exact: true }).waitFor()
     assert.equal(await page.evaluate(() => localStorage.getItem('qinndy_access_token')), null)
   })
   await flow({ initial: account('EUR', true), put: async () => account('GBP', false) }, async page => {
