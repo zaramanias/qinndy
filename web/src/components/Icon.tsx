@@ -1,4 +1,5 @@
 const paths = {
+  assistant: 'm12 3 2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5Z',
   home: 'M3 10 12 3l9 7v11h-6v-8H9v8H3Z', wallet: 'M3 5h18v15H3ZM3 9h18M16 14h2',
   chart: 'M3 3v18h18M7 16l4-6 4 4 5-7', receipt: 'M5 3l2 1 2-1 3 1 3-1 2 1 2-1v18l-3-1-4 1-4-1-3 1ZM8 8h8M8 12h8M8 16h5',
   bell: 'M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M10 21h4', arrow: 'M5 12h14M13 6l6 6-6 6', down: 'm6 9 6 6 6-6',

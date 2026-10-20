@@ -1,0 +1,20 @@
+.assistant-page { max-width: 900px; }
+.assistant-card { padding: var(--space-4); margin-top: var(--space-4); }
+.assistant-suggestions { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.assistant-suggestions button { border: 1px solid var(--color-border); border-radius: var(--radius-control); padding: var(--space-2); background: var(--color-background); text-align: left; overflow-wrap: anywhere; }
+.assistant-messages { display: grid; gap: var(--space-3); margin-block: var(--space-4); }
+.assistant-message { max-width: 90%; min-width: 0; padding: var(--space-3); border-radius: var(--radius-control); background: var(--color-background); overflow-wrap: anywhere; }
+.assistant-message.user { justify-self: end; background: var(--color-soft); }
+.assistant-message.assistant { justify-self: start; }
+.assistant-message strong { font-size: 13px; color: var(--color-text-secondary); }
+.assistant-message div { white-space: pre-wrap; margin-top: var(--space-1); }
+.assistant-error { color: var(--color-auth-error); overflow-wrap: anywhere; }
+.assistant-compose { margin-top: var(--space-4); }
+.assistant-compose label { display: block; margin-bottom: var(--space-1); }
+.assistant-compose > div { display: flex; gap: var(--space-1); align-items: flex-end; }
+.assistant-compose textarea { min-width: 0; flex: 1; width: 100%; resize: vertical; font: inherit; color: inherit; border: 1px solid var(--color-border); border-radius: var(--radius-control); padding: var(--space-2); background: var(--color-surface); }
+.assistant-compose textarea:focus-visible { outline: 2px solid var(--color-primary); }
+.assistant-compose button { flex: 0 0 46px; height: 46px; border-radius: var(--radius-control); background: var(--color-primary); color: var(--color-surface); }
+.assistant-compose p { font-size: 13px; }
+.assistant-page button:disabled { opacity: .55; cursor: default; }
+@media (max-width: 599px) { .assistant-card { padding: var(--space-3); } .assistant-message { max-width: 100%; } }

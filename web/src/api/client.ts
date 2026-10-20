@@ -8,7 +8,7 @@ export class ApiError extends Error {
     this.status = status
   }
 }
-export async function apiFetch(path: string, init?: RequestInit, authenticated = false): Promise<Response> {
+export async function apiFetch(path: string, init?: RequestInit, authenticated = false, acceptedStatuses: readonly number[] = []): Promise<Response> {
   if (!API_BASE_URL) throw new Error('Не настроен адрес API.')
   const headers = new Headers(init?.headers)
   if (authenticated) {
@@ -20,7 +20,8 @@ export async function apiFetch(path: string, init?: RequestInit, authenticated =
   try {
     response = await fetch(`${API_BASE_URL.replace(/\/+$/, '')}/${path.replace(/^\/+/, '')}`, { ...init, headers, signal: init?.signal ?? AbortSignal.timeout(15000) })
   } catch { throw new Error('Не удалось связаться с сервером. Проверьте соединение и повторите попытку.') }
-  if (!response.ok) throw new ApiError(response.status)
+  // Explicit opt-in for typed error envelopes; ordinary consumers still throw.
+  if (!response.ok && !acceptedStatuses.includes(response.status)) throw new ApiError(response.status)
   return response
 }
 export async function readJson(response: Response): Promise<Record<string, unknown>> {

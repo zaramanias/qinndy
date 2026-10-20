@@ -38,7 +38,7 @@ async function flow(rows, check, drafts = []) {
     await page.goto(origin)
     await page.getByRole('navigation', { name: 'Основная навигация' }).waitFor()
     await page.waitForFunction(() => { const home = document.querySelector('.home-page'); return home && !home.innerText.includes('Загружаем расходы') })
-    assert.deepEqual(await page.getByRole('navigation', { name: 'Основная навигация' }).getByRole('button').allTextContents(), ['Главная', 'Расходы', 'Статистика'])
+    assert.deepEqual(await page.getByRole('navigation', { name: 'Основная навигация' }).getByRole('button').allTextContents(), ['Главная', 'Расходы', 'Статистика', 'Ассистент'])
     assert.equal(await page.locator('input[type="file"], [capture], .pending-receipts, .receipt-upload').count(), 0)
     assert.equal(await page.getByRole('button', { name: /Загрузить чек|Продолжить:|Подтвердить$/ }).count(), 0)
     await check(page, writes)

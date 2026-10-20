@@ -1,3 +1,4 @@
+import { AssistantPage } from './pages/AssistantPage'
 import { AddExpensePage } from './pages/AddExpensePage'
 import { AnalyticsPage } from './pages/AnalyticsPage'
 import { AppShell } from './components/AppShell'
@@ -21,7 +22,7 @@ function AuthenticatedHome({ user, logout, busy, invalidate, changeCurrency }: {
     if (guard.busy || (guard.dirty && !window.confirm('Есть несохранённые изменения. Уйти без сохранения?'))) return false
     setSelected(null); setAdding(false); setGuard({ dirty: false, busy: false }); return true
   }
-  const [page, setPage] = useState<'Главная' | 'Расходы' | 'Статистика'>('Главная')
+  const [page, setPage] = useState<'Главная' | 'Расходы' | 'Статистика' | 'Ассистент'>('Главная')
   const [expenses, setExpenses] = useState<Expense[]>([])
   const [state, setState] = useState<'loading' | 'ready' | 'error' | 'unauthorized'>('loading')
   const [error, setError] = useState('')
@@ -42,9 +43,10 @@ function AuthenticatedHome({ user, logout, busy, invalidate, changeCurrency }: {
   const retry = () => { setState('loading'); setError(''); setAttempt(value => value + 1) }
   const [notice, setNotice] = useState('')
   const onAction = (action: string) => {
-    if ((selected || adding) && ['Выйти', 'Изменить валюту', 'Главная', 'Расходы', 'Статистика'].includes(action) && !leaveDetail()) return
+    if ((selected || adding) && ['Выйти', 'Изменить валюту', 'Главная', 'Расходы', 'Статистика', 'Ассистент'].includes(action) && !leaveDetail()) return
     if (action === 'Изменить валюту') { changeCurrency(); return }
     if (action === 'Выйти') { logout(); return }
+    if (action === 'Ассистент') { setPage('Ассистент'); setNotice(''); return }
     if (action === 'Статистика') { setPage('Статистика'); setNotice(''); return }
     if (action === 'Главная') { setPage('Главная'); setNotice(''); return }
     if (['Расходы', 'Все расходы', 'Все операции', 'Показать больше'].includes(action)) { setPage('Расходы'); setNotice(''); return }
@@ -66,6 +68,7 @@ function AuthenticatedHome({ user, logout, busy, invalidate, changeCurrency }: {
       onBack={() => { if (leaveDetail()) retry() }}
       onSaved={updated => { setSelected(updated); setExpenses(rows => rows.map(row => row.id === updated.id ? updated : row)) }}
       onRemoved={removed} />}
+    <div hidden={page !== 'Ассистент'}><AssistantPage invalidate={invalidate} /></div>
     {page === 'Статистика' && <AnalyticsPage expenses={expenses} loading={state === 'loading'} error={error} onRetry={retry} />}
     {page === 'Главная' && <HomePage data={data} onAction={onAction} loading={state === 'loading'} error={error} onRetry={retry} />}
     {notice && <div className="notice" role="status">{notice}<button aria-label="Закрыть сообщение" onClick={() => setNotice('')}>×</button></div>}
