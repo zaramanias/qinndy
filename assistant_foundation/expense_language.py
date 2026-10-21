@@ -59,6 +59,10 @@ _CATEGORY_QUERY_ALIASES = {
 }
 
 
+def resolve_category_phrase(phrase):
+    return _CATEGORY_QUERY_ALIASES.get(' '.join(phrase.casefold().split()), normalize_category(phrase))
+
+
 # Requested units are question controls, not item labels or verified quantities.
 # No package-size parsing or conversion is authorized by these words.
 _MEASUREMENT_UNIT = (
@@ -66,6 +70,27 @@ _MEASUREMENT_UNIT = (
     r'(?:милли)?литр(?:а|ов|ы|ах|ами)?|(?:кило)?грамм(?:а|ов|ы|ах|ами)?|'
     r'(?:milli)?lit(?:er|re)s?|(?:kilo)?grams?|(?:mili)?litros?|(?:kilo)?gramos?)'
 )
+
+
+def unsupported_beta_intent(text):
+    """Only explicit intent constructions; keywords inside labels remain data.
+
+    Uncertain language is left to the existing strict interpretation provider.
+    """
+    patterns = (
+        r'^(?:на\s+ч[её]м|как|где)\b.{0,80}\bсэконом\w*',
+        r'^(?:что\s+(?:мне\s+)?делать|как)\b.{0,80}\bтратить\s+меньше\b',
+        r'^(?:мой\s+бюджет\b|бюджет\s+\d|(?:если|при)\s+(?:мой\s+)?бюджет\w*\b)',
+        r'^где\s+(?:дешевле|выгоднее)\b',
+        r'^где\s+(?!(?:я\s+)?покупал).{1,128}\s+(?:дешевле|выгоднее)[?.!]*$',
+        r'^в\s+каком\s+магазине\b.{0,128}\b(?:дешевле|выгоднее)[?.!]*$',
+        r'^почему\b(?=.{0,180}\b(?:потрат\w*|расход\w*))(?=.{0,180}\b(?:больше|вырос\w*))',
+        r'^how\s+(?:can|could|do)\s+i\s+save\s+money\b',
+        r'^(?:my\s+budget\b|budget\s+\d|if\s+(?:my\s+)?budget\b)',
+        r'^(?:forecast|predict)\s+my\s+(?:spending|expenses)\b',
+        r'^¿?c[oó]mo\s+(?:puedo\s+)?ahorrar\b',
+    )
+    return any(re.search(pattern, text.strip(), re.I) for pattern in patterns)
 
 
 def requests_measurement(text):
@@ -88,6 +113,16 @@ def requests_measurement(text):
 def simple_selection(text):
     """Only exact small RU grammar; any unexplained text goes to strict LLM fallback."""
     t = text.strip().lower().rstrip('?.!')
+    standalone = {
+        'сколько я потратил': ('SPEND', None), 'сколько потратил': ('SPEND', None),
+        'где я потратил больше всего': ('MOST', 'merchant'),
+        'на что я потратил больше всего': ('MOST', 'category'),
+        'какие были самые крупные расходы': ('TOP', None),
+        'сколько расходов': ('COUNT', None), 'покажи расходы': ('LIST', None),
+        'расходы по категориям': ('GROUP', 'category'),
+        'how much did i spend': ('SPEND', None),
+        'cuánto gasté': ('SPEND', None), '¿cuánto gasté': ('SPEND', None),
+    }
     patterns = [('TODAY',r'сегодня'),('YESTERDAY',r'вчера'),
                 ('THIS_MONTH',r'(?:в\s+)?этом месяце|этот месяц'),
                 ('LAST_MONTH',r'(?:в\s+)?прошлом месяце|прошлый месяц'),
@@ -120,6 +155,21 @@ def simple_selection(text):
         if re.search(r'\d|сентябр|октябр|январ|феврал|март|апрел|ма[йяе]|ию[нл]|август|ноябр|декабр|месяц|недел|сегодня|вчера|прошл|всё время|все время|за год',t):
             return None
         rest = t
+    if rest in standalone and not hits:
+        intent, group = standalone[rest]
+        base.update(intent=intent, group_by=group,
+                    tool={'SPEND':'spend_summary','COUNT':'spend_summary','MOST':'spend_by_group',
+                          'GROUP':'spend_by_group','TOP':'top_expenses','LIST':'list_expenses'}[intent])
+        if re.search(r'[a-z]', rest):
+            base['language'] = 'es' if 'gasté' in rest else 'en'
+        return base
+    short = re.fullmatch(r'сколько на (.+)', rest)
+    if short:
+        category = normalize_category(short[1])
+        category = _CATEGORY_QUERY_ALIASES.get(short[1], category)
+        if category in CANONICAL_CATEGORIES:
+            base.update(category=category, category_phrase=short[1])
+            return base
     # Item noun phrases remain copied data; no translation / product classification here.
     m = re.fullmatch(r'сколько (.+?) я купил(?:а)?(?: в (.+))?',rest)
     if m:

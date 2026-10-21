@@ -1,4 +1,8 @@
-"""Small RU/ES/EN calendar mapper. Dates computed by backend, not LLM math."""
+"""RU/ES/EN backend calendars. THIS_MONTH is month-to-date (through today).
+
+Explicit MONTH/YEAR/RANGE retain their full selected bounds; LAST_DAYS rolls only
+when explicitly requested. Reference date is supplied by the Madrid-clock caller.
+"""
 from datetime import date, timedelta
 import re
 from .evidence_reader import _date_range
@@ -15,6 +19,31 @@ MONTHS = (
     r'сентябр\w*|september|septiembre', r'октябр\w*|october|octubre',
     r'ноябр\w*|november|noviembre', r'декабр\w*|december|diciembre',
 )
+
+
+def has_temporal_control(text):
+    """Recognize bounded temporal syntax, not arbitrary merchant/item/count digits.
+
+    Detection is deliberately broader than date parsing: malformed dates and
+    unsupported relative windows must clarify rather than silently default.
+    """
+    unit = r'(?:дн(?:я|ей|и)|день|недел\w*|месяц\w*|год\w*|лет|квартал\w*|days?|weeks?|months?|years?|quarters?|días?|semanas?|mes(?:es)?|años?)'
+    patterns = (
+        r'(?<!\w)\d{4}[-/.]\d{1,2}(?:[-/.]\d{1,2})?(?!\d)',
+        r'(?<!\w)\d{1,2}[./]\d{1,2}[./]\d{2,4}(?!\d)',
+        r'(?<!\w)\d{1,2}[/-]\d{4}(?!\d)',
+        r'(?<!\w)в\s+прошлом(?!\w)',
+        r'(?<!\w)(?:в|за|с|до|in|during|since|until|en)\s+(?:19|20)\d{2}(?!\d)',
+        r'^(?:19|20)\d{2}[?.!]*$',
+        rf'(?<!\w)\d+\s*{unit}(?!\w)',
+        rf'(?<!\w){unit}\s+\d+(?!\w)',
+        r'(?<!\w)(?:сегодня|вчера|позавчера|завтра|послезавтра|today|yesterday|tomorrow|hoy|ayer|mañana)(?!\w)',
+        rf'(?<!\w)(?:эт\w*|прошл\w*|последн\w*|следующ\w*|this|last|past|next|este|esta|últim\w*|pasad\w*)\s+{unit}(?!\w)',
+        rf'(?<!\w)(?:за|с начала|до конца|per|por)\s+{unit}(?!\w)',
+        r'(?<!\w)(?:вс[её] время|all[ -]time|todo el tiempo)(?!\w)',
+    )
+    return any(re.search(pattern, text, re.I) for pattern in patterns) or any(
+        re.search(r'(?<!\w)(?:'+month+r')(?!\w)', text, re.I) for month in MONTHS)
 
 
 def _next_month(year,month):
@@ -55,7 +84,7 @@ def map_period(kind, phrase, today):
             if kind=='LAST_MONTH':
                 end=start
                 start=(start-timedelta(days=1)).replace(day=1)
-            else:end=_next_month(today.year,today.month)
+            else:end=today+timedelta(days=1)
         elif kind in ('THIS_WEEK','LAST_WEEK'):
             pattern = r'(?:этой|эту)\s+недел\w*|this week|esta semana' if kind == 'THIS_WEEK' else r'прошл\w*\s+недел\w*|last week|semana pasada'
             if not re.search(pattern,text):raise ValueError()

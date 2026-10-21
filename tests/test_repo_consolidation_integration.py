@@ -128,8 +128,16 @@ def test_mobile_confirm_items_assistant_and_duplicate(tmp_path, monkeypatch, sch
         unspecified = client.post('/assistant/expenses', headers=headers,
             json={'message': 'сколько я потратил в меркадоне?'})
         assert unspecified.status_code == 200
-        assert unspecified.json()['status'] == 'CLARIFICATION_REQUIRED'
-        assert unspecified.json()['data'] is None
+        implicit = unspecified.json()
+        assert implicit['status'] == 'ANSWERED'
+        assert implicit['data']['filters']['merchant'] == 'mercadona'
+        assert 'Mercadona' in implicit['answer']
+        implicit_total = implicit['data']['totals'][0]
+        assert Decimal(implicit_total['value']) == 3
+        assert (implicit_total['currency'], implicit_total['currency_source']) == ('EUR', 'ACCOUNT_PRIMARY')
+        assert implicit['data']['period'] == {
+            'date_from': '2026-10-01', 'date_to_exclusive': '2026-10-16'}
+        assert 'DEFAULT_CURRENT_MONTH_TO_DATE' in implicit['warnings']
         merchant = ask('сколько я потратил в меркадоне в этом месяце?')
         assert Decimal(merchant['data']['totals'][0]['value']) == 3
         assert 'Mercadona' in merchant['answer']

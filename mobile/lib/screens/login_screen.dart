@@ -305,10 +305,10 @@ class _LoginScreenState extends State<LoginScreen> {
           client: widget.client,
           token: _token!,
           onUnauthorized: () => _run(_clear),
-          askAssistant: (message) async {
+          askAssistantWithHistory: (message, history) async {
             final token = await widget.tokenStore.readToken();
             if (token == null || token.isEmpty) throw const AuthException();
-            return widget.client.askExpenses(token, message);
+            return widget.client.askExpenses(token, message, history: history);
           },
         )
       : Scaffold(

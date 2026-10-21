@@ -365,7 +365,7 @@ def test_explicit_category_spend_uses_expenses_without_provider(path, phrase, ca
     provider.interpret.assert_not_called()
 
 
-def test_category_spend_preserves_merchant_and_requires_period(path):
+def test_category_spend_preserves_merchant_and_defaults_to_mtd(path):
     r, provider = ask(path, 'Сколько я потратила на еду в меркадоне в этом месяце?')
     assert r['status'] == 'ANSWERED', r
     assert r['data']['filters']['category'] == 'groceries'
@@ -373,7 +373,9 @@ def test_category_spend_preserves_merchant_and_requires_period(path):
     assert r['data']['totals'][0]['value'] == '40.97'
     provider.interpret.assert_not_called()
     r, provider = ask(path, 'Сколько я потратил на еду?')
-    assert r['status'] == 'CLARIFICATION_REQUIRED' and r['data'] is None
+    assert r['status'] == 'ANSWERED'
+    assert r['data']['period'] == {'date_from':'2026-10-01','date_to_exclusive':'2026-10-16'}
+    assert 'DEFAULT_CURRENT_MONTH_TO_DATE' in r['warnings']
     provider.interpret.assert_not_called()
 
 

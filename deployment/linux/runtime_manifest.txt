@@ -17,6 +17,7 @@ api_product_query_context.py
 api_receipt_lifecycle.py
 api_registration_service.py
 assistant_foundation/__init__.py
+assistant_foundation/conversation.py
 assistant_foundation/currency_policy.py
 assistant_foundation/evidence_models.py
 assistant_foundation/evidence_reader.py

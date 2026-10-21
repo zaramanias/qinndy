@@ -77,7 +77,7 @@ try {
     await input(page).fill('Следующий отдельный вопрос')
     await send(page).click()
     await page.waitForFunction(() => document.querySelectorAll('.assistant-message.assistant').length === 2)
-    assert.deepEqual(JSON.parse(questions(calls)[1].body), { message: 'Следующий отдельный вопрос' })
+    assert.deepEqual(JSON.parse(questions(calls)[1].body), { message: 'Следующий отдельный вопрос', history: [{ role: 'user', content: 'Сколько я потратил?' }, { role: 'assistant', content: answer }] })
     assert.equal(calls.filter(c => c.path === '/expenses').length, reads)
     const stored = await page.evaluate(() => ({ local: { ...localStorage }, session: { ...sessionStorage } }))
     assert.deepEqual(stored, { local: { qinndy_access_token: 'synthetic-token' }, session: {} })
@@ -142,5 +142,19 @@ try {
     await page.getByRole('alert').filter({ hasText: 'Вопрос слишком длинный' }).waitFor()
     assert.equal(questions(calls).length, 0)
   })
+  let conversationCalls = 0
+  await flow(async (page, calls) => {
+    await nav(page, 'Ассистент')
+    await input(page).fill('Сколько я потратил?'); await send(page).click()
+    await page.locator('.assistant-message.assistant').waitFor()
+    await input(page).fill('Неудачный вопрос'); await send(page).click()
+    await page.getByText('Не удалось получить данные о расходах. Попробуйте ещё раз.', { exact: true }).waitFor()
+    await input(page).fill('А в прошлом месяце?'); await send(page).click()
+    await page.waitForFunction(() => document.querySelectorAll('.assistant-message.assistant').length === 3)
+    assert.deepEqual(JSON.parse(questions(calls)[2].body), {
+      message: 'А в прошлом месяце?',
+      history: [{ role: 'user', content: 'Сколько я потратил?' }, { role: 'assistant', content: answer }],
+    })
+  }, async () => ++conversationCalls === 2 ? { status: 503, body: dto('TOOL_ERROR') } : { status: 200, body: dto() })
   console.log(`PASS: ${passed} isolated Assistant browser flows (navigation, chips, verbatim answer, exact request, duplicate lock, statuses, malformed, 401, add/edit guards, memory-only history, no side effects, narrow layout)`)
 } finally { await browser.close() }

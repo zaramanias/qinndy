@@ -9,7 +9,8 @@ from fastapi.responses import JSONResponse
 from pydantic import Field, JsonValue, StrictStr, StrictInt
 
 from api_evidence_context import get_expense_calculations
-from api_product_assistant import BoundedRoute, AssistantRequest
+from api_product_assistant import BoundedRoute
+from pydantic import field_validator, model_validator
 from assistant_foundation.product_tools import StrictModel
 from assistant_foundation.expense_calculations import ExpenseCalculations
 from assistant_foundation.expense_assistant import ExpenseAssistant
@@ -17,6 +18,34 @@ from assistant_foundation.expense_tools import ToolName
 from assistant_foundation.intent_provider import OpenAIIntentProvider, ProviderFailure
 
 router = APIRouter(route_class=BoundedRoute)
+
+
+class HistoryMessage(StrictModel):
+    role: Literal['user', 'assistant']
+    content: Annotated[StrictStr, Field(min_length=1, max_length=4096)]
+
+    @field_validator('content')
+    @classmethod
+    def bounded_content(cls, value):
+        if not value.strip() or len(value.encode('utf-8')) > 4096:
+            raise ValueError('invalid_history_content')
+        return value
+
+
+class ExpenseAssistantRequest(StrictModel):
+    message: Annotated[StrictStr, Field(min_length=1, max_length=4096)]
+    history: Annotated[list[HistoryMessage], Field(max_length=8)] = Field(default_factory=list)
+
+    @field_validator('message')
+    @classmethod
+    def bounded_message(cls, value):
+        return HistoryMessage.bounded_content(value)
+
+    @model_validator(mode='after')
+    def bounded_history(self):
+        if sum(len(turn.content.encode('utf-8')) for turn in self.history) > 16384:
+            raise ValueError('history_too_large')
+        return self
 
 
 class ExpenseAssistantResponse(StrictModel):
@@ -46,7 +75,7 @@ def _provider_failure(calculations):
 @router.post('/assistant/expenses',response_model=ExpenseAssistantResponse,
              responses={401:{'description':'Existing Bearer auth required'},413:{'description':'Body too large'},
                         422:{'description':'Invalid message/extra fields'},502:{'description':'Invalid provider output'},503:{'description':'Assistant/tool unavailable'}})
-async def expense_assistant(body:AssistantRequest,user_id:Annotated[int,Depends(require_account_currency)],calculations:Annotated[ExpenseCalculations,Depends(get_expense_calculations)]):
+async def expense_assistant(body:ExpenseAssistantRequest,user_id:Annotated[int,Depends(require_account_currency)],calculations:Annotated[ExpenseCalculations,Depends(get_expense_calculations)]):
     from api_admission import admit_assistant
     lease=admit_assistant(user_id)
     class LazyProvider:
@@ -57,7 +86,7 @@ async def expense_assistant(body:AssistantRequest,user_id:Annotated[int,Depends(
             return self.instance.interpret(*args)
     try:
         with anyio.fail_after(50):
-            result=await anyio.to_thread.run_sync(lambda:lease.run(lambda:ExpenseAssistant(calculations,LazyProvider()).ask(body.message)),abandon_on_cancel=True)
+            result=await anyio.to_thread.run_sync(lambda:lease.run(lambda:ExpenseAssistant(calculations,LazyProvider()).ask(body.message, **({'history': [turn.model_dump() for turn in body.history]} if body.history else {}))),abandon_on_cancel=True)
     except (ProviderFailure,TimeoutError):
         result=_provider_failure(calculations)
     finally:

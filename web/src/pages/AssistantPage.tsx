@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { askExpenseAssistant, assistantResponseText, AssistantError, validateAssistantMessage } from '../api/assistant'
+import type { ConversationTurn } from '../api/assistant'
 import { ApiError } from '../api/client'
 import { Icon } from '../components/Icon'
 import './AssistantPage.css'
@@ -11,6 +12,7 @@ export function AssistantPage({ invalidate }: { invalidate: () => void }) {
   const [messages, setMessages] = useState<Message[]>([])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const dialogue = useRef<ConversationTurn[]>([])
   const lock = useRef(false)
   const mounted = useRef(false)
   const input = useRef<HTMLTextAreaElement>(null)
@@ -23,7 +25,9 @@ export function AssistantPage({ invalidate }: { invalidate: () => void }) {
     lock.current = true; setBusy(true); setError(''); setDraft('')
     setMessages(rows => [...rows, { role: 'user', text: message }])
     try {
-      const result = await askExpenseAssistant(message)
+      const result = await askExpenseAssistant(message, dialogue.current)
+      if (mounted.current && result.ok && result.answer?.trim()) dialogue.current.push(
+        { role: 'user', content: message }, { role: 'assistant', content: result.answer })
       if (mounted.current) setMessages(rows => [...rows, { role: 'assistant', text: assistantResponseText(result) }])
     } catch (e) {
       if (!mounted.current) return
@@ -47,7 +51,7 @@ export function AssistantPage({ invalidate }: { invalidate: () => void }) {
         <div><textarea id="assistant-question" ref={input} rows={3} placeholder="Спроси о своих расходах…" value={draft} disabled={busy} onChange={e => { setDraft(e.target.value); setError('') }} onKeyDown={e => {
           if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void submit() }
         }} /><button type="submit" aria-label="Отправить вопрос" disabled={busy || !draft.trim()}><Icon name="arrow" /></button></div>
-        <p>Каждый вопрос рассматривается отдельно. Enter — отправить, Shift+Enter — новая строка.</p>
+        <p>Можно уточнять предыдущие вопросы. Enter — отправить, Shift+Enter — новая строка.</p>
       </form>
     </section>
   </main>

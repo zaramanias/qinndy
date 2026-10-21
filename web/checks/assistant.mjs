@@ -8,7 +8,7 @@ const clientSource = fs.readFileSync(new URL('../src/api/client.ts', import.meta
   .replace('import.meta.env.DEV', 'false')
 const clientUrl = url(clientSource)
 const source = fs.readFileSync(new URL('../src/api/assistant.ts', import.meta.url), 'utf8').replace("from './client'", `from '${clientUrl}'`)
-const { parseAssistantResponse: parse, validateAssistantMessage: validate, askExpenseAssistant: ask, assistantResponseText: text, assistantTools } = await import(url(source))
+const { parseAssistantResponse: parse, validateAssistantMessage: validate, askExpenseAssistant: ask, assistantResponseText: text, assistantTools, boundedAssistantHistory: history } = await import(url(source))
 const { ApiError, apiFetch } = await import(clientUrl)
 const valid = { schema_version: 'expense-assistant-v1', request_id: 'a'.repeat(32), ok: true, status: 'ANSWERED', answer: 'Всего 21,75 EUR.\nБез конвертации.', tool: 'spend_summary', tool_calls: 1, data: { totals: [{ currency: 'EUR', value: '21.75' }] }, warnings: ['PRIVATE_WARNING'], reference_date: '2030-01-01' }
 assert.deepEqual(parse(valid), valid)
@@ -80,3 +80,8 @@ try {
   await assert.rejects(ask('вопрос'), error => !error.message.includes('PRIVATE_NETWORK') && error.message.includes('попробуйте'))
 } finally { globalThis.fetch = originalFetch }
 console.log('PASS: strict assistant DTO/status/tool/JSON validation, verbatim prose, UTF-8 limits, exact authenticated request, safe errors and unchanged default HTTP handling')
+
+assert.equal(history(Array.from({ length: 12 }, (_, i) => ({ role: 'user', content: `turn ${i}` })))[0].content, 'turn 4')
+assert.equal(history(Array.from({ length: 8 }, () => ({ role: 'user', content: 'я'.repeat(2048) }))).length, 4)
+assert.deepEqual(history([{ role: 'user', content: 'old' }, { role: 'assistant', content: '😀'.repeat(1025) }]), [])
+console.log('PASS: bounded conversation history: whole last 8 turns, multibyte/combined limits')

@@ -139,7 +139,7 @@ def test_selected_assistant_and_unselected_product(client, monkeypatch):
     assert client.post('/assistant/product', headers=headers(), json={'message': 'milk'}).status_code == 503
     product.assert_called_once()
     db.set_account_currency(1, 'EUR')
-    assert client.post('/assistant/expenses', headers=headers(), json={'message': 'Сколько потратил?'}).status_code == 503
+    assert client.post('/assistant/expenses', headers=headers(), json={'message': 'Подведи мои итоги'}).status_code == 503
     expense.assert_called_once()
 
 
@@ -234,3 +234,17 @@ def test_unsaved_stale_recovery_still_requires_currency(client, pending, monkeyp
     replace.assert_not_called()
     assert db.get_api_pending_receipt(1, pid)['result_json'] == journal
     assert db.get_user_expenses(1).empty
+
+
+def test_assistant_history_does_not_bypass_currency_gate(client, monkeypatch):
+    reader = Mock(side_effect=AssertionError('must not read evidence'))
+    provider = Mock(side_effect=AssertionError('must not create provider'))
+    monkeypatch.setattr('assistant_foundation.evidence_reader.EvidenceReader._from_authenticated_user', reader)
+    monkeypatch.setattr('api_expense_assistant.create_provider', provider)
+    response = client.post('/assistant/expenses', headers=headers(), json={
+        'message':'А в прошлом месяце?',
+        'history':[{'role':'user','content':'Сколько я потратил?'}],
+    })
+    assert_gate(response)
+    reader.assert_not_called()
+    provider.assert_not_called()
