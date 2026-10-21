@@ -31,8 +31,10 @@ class ExpensesScreen extends StatefulWidget {
   final ApiClient client;
   final String token;
   final Future<void> Function() onUnauthorized;
+  final Future<String> Function()? onCurrencyRequired;
   const ExpensesScreen({
     super.key,
+    this.onCurrencyRequired,
     this.user,
     this.askAssistant,
     this.onLogout,
@@ -192,6 +194,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
           client: widget.client,
           token: widget.token,
           categories: _canonicalCategories,
+          onCurrencyRequired: widget.onCurrencyRequired,
           imageService: widget.imageService ?? ReceiptImageService(),
         ),
       ),
@@ -221,6 +224,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
           client: widget.client,
           token: widget.token,
           categories: _canonicalCategories,
+          onCurrencyRequired: widget.onCurrencyRequired,
         ),
       ),
     );
@@ -505,6 +509,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                       : _section == 3
                       ? AssistantScreen(
                           send: widget.askAssistant,
+                          onCurrencyRequired: widget.onCurrencyRequired,
                           onUnauthorized: _unauthorized,
                         )
                       : RefreshIndicator(

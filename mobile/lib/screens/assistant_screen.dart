@@ -19,8 +19,10 @@ class AssistantMessage {
 class AssistantScreen extends StatefulWidget {
   final Future<AssistantReply> Function(String)? send;
   final Future<void> Function() onUnauthorized;
+  final Future<String> Function()? onCurrencyRequired;
   const AssistantScreen({
     super.key,
+    this.onCurrencyRequired,
     required this.send,
     required this.onUnauthorized,
   });
@@ -88,6 +90,22 @@ class _AssistantScreenState extends State<AssistantScreen> {
           ),
         ),
       );
+    } on CurrencySelectionRequiredException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        if (_messages.isNotEmpty &&
+            _messages.last.role == MessageRole.user &&
+            _messages.last.text == text) {
+          _messages.removeLast();
+        }
+        _input.text = text;
+      });
+      try {
+        final notice = await widget.onCurrencyRequired?.call() ?? error.message;
+        if (mounted) setState(() => _inputError = notice);
+      } on AuthException {
+        await widget.onUnauthorized();
+      }
     } on AuthException {
       await widget.onUnauthorized();
     } on ApiException catch (error) {

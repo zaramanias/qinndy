@@ -196,22 +196,87 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  Future<void> _changeCurrency() async {
-    final updated = await Navigator.of(context).push<CurrentUser>(
-      MaterialPageRoute(
-        builder: (_) => CurrencySelectionScreen(
+  Future<String>? _currencyRecovery;
+  Future<void>? _optionalCurrencyNavigation;
+
+  Future<String> _recoverCurrency() => _currencyRecovery ??=
+      _recoverCurrencyOnce().whenComplete(() => _currencyRecovery = null);
+
+  Future<String> _recoverCurrencyOnce() async {
+    try {
+      // Wait for the optional route to be removed, then refresh account authority.
+      await _optionalCurrencyNavigation;
+      final token = _token;
+      if (token == null || await widget.tokenStore.readToken() != token) {
+        throw const AuthException();
+      }
+      final current = await widget.client.getMe(token);
+      if (!mounted || _token != token || current.id != _user?.id) {
+        throw const ResponseException();
+      }
+      if (!current.needsCurrencySelection) {
+        setState(() => _user = current);
+        return 'Основная валюта уже выбрана. Повторите действие.';
+      }
+      // Keep the existing account/underlying route mounted until selection succeeds.
+      var unauthorized = false;
+      final route = MaterialPageRoute<CurrentUser>(
+        builder: (pickerContext) => CurrencySelectionScreen(
           client: widget.client,
-          token: _token!,
-          user: _user!,
-          mandatory: false,
-          onSaved: (user) => Navigator.of(context).pop(user),
+          token: token,
+          user: current,
+          onSaved: (user) => Navigator.of(pickerContext).pop(user),
           onUnauthorized: () async {
-            Navigator.of(context).pop();
-            await _run(_clear);
+            unauthorized = true;
+            Navigator.of(pickerContext).pop();
           },
         ),
+      );
+      final updated = await Navigator.of(context).push(route);
+      await route.completed; // Keep the guard through the exit transition.
+      if (unauthorized) throw const AuthException();
+      if (updated == null) {
+        return 'Выбор валюты не завершён. Повторите действие.';
+      }
+      if (!mounted || _token != token || updated.id != _user?.id) {
+        throw const ResponseException();
+      }
+      setState(() => _user = updated);
+      return 'Валюта сохранена. Повторите действие, когда будете готовы.';
+    } on AuthException {
+      rethrow;
+    } on ApiException catch (error) {
+      return error.message;
+    } on ApiConfigurationException catch (error) {
+      return error.message;
+    } catch (_) {
+      return 'Не удалось проверить основную валюту. Попробуйте снова.';
+    }
+  }
+
+  Future<void> _changeCurrency() {
+    if (_currencyRecovery != null) return Future<void>.value();
+    return _optionalCurrencyNavigation ??= _changeCurrencyOnce().whenComplete(
+      () => _optionalCurrencyNavigation = null,
+    );
+  }
+
+  Future<void> _changeCurrencyOnce() async {
+    final route = MaterialPageRoute<CurrentUser>(
+      builder: (_) => CurrencySelectionScreen(
+        client: widget.client,
+        token: _token!,
+        user: _user!,
+        mandatory: false,
+        onSaved: (user) => Navigator.of(context).pop(user),
+        onUnauthorized: () async {
+          Navigator.of(context).pop();
+          await _run(_clear);
+        },
       ),
     );
+    final updated = await Navigator.of(context).push(route);
+    await route.completed;
     if (mounted && updated != null) setState(() => _user = updated);
   }
 
@@ -233,6 +298,7 @@ class _LoginScreenState extends State<LoginScreen> {
           onLogout: _logout,
           onDeleteAccount: _deleteAccount,
           onChangeCurrency: _changeCurrency,
+          onCurrencyRequired: _recoverCurrency,
           authBusy: _busy,
           authError: _error,
           imageService: widget.imageService,

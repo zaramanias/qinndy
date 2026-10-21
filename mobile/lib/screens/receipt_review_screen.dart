@@ -29,8 +29,10 @@ class ReceiptReviewScreen extends StatefulWidget {
   final String token;
   final List<CategoryInfo> categories;
   final ReceiptImageService imageService;
+  final Future<String> Function()? onCurrencyRequired;
   const ReceiptReviewScreen({
     super.key,
+    this.onCurrencyRequired,
     this.initialPending,
     this.recoveredImage,
     this.recoveryError,
@@ -183,6 +185,14 @@ class _ReceiptReviewScreenState extends State<ReceiptReviewScreen> {
               ? ReceiptReviewResult.duplicatePurchase
               : ReceiptReviewResult.confirmed,
         );
+      }
+    } on CurrencySelectionRequiredException catch (error) {
+      if (!mounted) return;
+      try {
+        final notice = await widget.onCurrencyRequired?.call() ?? error.message;
+        if (mounted) setState(() => _error = notice);
+      } on AuthException {
+        if (mounted) _close(ReceiptReviewResult.unauthorized);
       }
     } on AuthException {
       if (mounted) _close(ReceiptReviewResult.unauthorized);

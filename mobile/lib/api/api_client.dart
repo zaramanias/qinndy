@@ -1,3 +1,5 @@
+import '../account/currencies.dart';
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
@@ -183,6 +185,19 @@ class ApiClient {
         }
       }
       if (response.statusCode == 401) throw const AuthException();
+      if (response.statusCode == 403) {
+        dynamic errorBody;
+        try {
+          errorBody = jsonDecode(response.body);
+        } on FormatException {
+          // An unrecognized 403 retains the generic safe HTTP error below.
+        }
+        if (errorBody is Map<String, dynamic> &&
+            errorBody['detail'] is Map<String, dynamic> &&
+            errorBody['detail']['code'] == 'CURRENCY_SELECTION_REQUIRED') {
+          throw const CurrencySelectionRequiredException();
+        }
+      }
       if ((path == 'assistant/product' || path == 'assistant/expenses') &&
           response.statusCode == 413) {
         throw const ValidationException();
@@ -568,8 +583,7 @@ class CurrentUser {
         (data['name'] != null && data['name'] is! String) ||
         (data['primary_currency'] != null &&
             (data['primary_currency'] is! String ||
-                !RegExp(r'^[A-Z]{3}$')
-                    .hasMatch(data['primary_currency'] as String))) ||
+                !currencyNames.containsKey(data['primary_currency']))) ||
         (data.containsKey('currency_selection_required') &&
             data['currency_selection_required'] is! bool) ||
         (data.containsKey('currency_change_allowed') &&
@@ -587,6 +601,11 @@ class CurrentUser {
       currencyChangeAllowed: data['currency_change_allowed'] as bool? ?? false,
     );
   }
+}
+
+class CurrencySelectionRequiredException extends ApiException {
+  const CurrencySelectionRequiredException()
+    : super('Выберите основную валюту и повторите действие.');
 }
 
 class AuthException extends ApiException {
