@@ -15,8 +15,10 @@ class AddExpenseScreen extends StatefulWidget {
   final ApiClient client;
   final String token;
   final List<CategoryInfo> categories;
+  final Future<String> Function()? onCurrencyRequired;
   const AddExpenseScreen({
     super.key,
+    this.onCurrencyRequired,
     required this.client,
     required this.token,
     required this.categories,
@@ -117,6 +119,14 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
         );
       }
       if (mounted) Navigator.pop(context, AddExpenseResult.created);
+    } on CurrencySelectionRequiredException catch (error) {
+      if (!mounted) return;
+      try {
+        final notice = await widget.onCurrencyRequired?.call() ?? error.message;
+        if (mounted) setState(() => _error = notice);
+      } on AuthException {
+        if (mounted) Navigator.pop(context, AddExpenseResult.unauthorized);
+      }
     } on AuthException {
       if (mounted) Navigator.pop(context, AddExpenseResult.unauthorized);
     } on ApiException catch (e) {

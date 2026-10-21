@@ -70,6 +70,8 @@ void main() {
       {'primary_currency': 3},
       {'primary_currency': ''},
       {'primary_currency': 'eur'},
+      {'primary_currency': 'ZZZ'},
+      {'primary_currency': 'ABC'},
       {'currency_selection_required': 'false'},
       {'currency_selection_required': null},
       {'currency_change_allowed': 1},
@@ -90,6 +92,10 @@ void main() {
           .toSet(),
     );
     for (final entry in currencyNames.entries) {
+      expect(
+        CurrentUser.fromJson(account(currency: entry.key)).primaryCurrency,
+        entry.key,
+      );
       expect(entry.value, isNotEmpty);
       expect(currencyLabel(entry.key), contains(entry.key));
     }
