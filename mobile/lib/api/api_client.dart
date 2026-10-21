@@ -12,6 +12,7 @@ import 'package:http/http.dart' as http;
 import '../config/api_config.dart';
 import '../assistant/assistant_response.dart';
 import '../assistant/expense_assistant_response.dart';
+import '../assistant/conversation_history.dart';
 
 class ApiClient {
   final ApiConfig config;
@@ -87,8 +88,9 @@ class ApiClient {
 
   Future<ExpenseAssistantResponse> askExpenses(
     String token,
-    String message,
-  ) async {
+    String message, {
+    List<ConversationTurn> history = const [],
+  }) async {
     final text = message.trim();
     if (text.isEmpty || utf8.encode(text).length > 4096) {
       throw const ValidationException();
@@ -97,7 +99,13 @@ class ApiClient {
       'assistant/expenses',
       token: token,
       post: true,
-      body: {'message': text},
+      body: {
+        'message': text,
+        if (history.isNotEmpty)
+          'history': boundedHistory(history)
+              .map((turn) => turn.toJson())
+              .toList(),
+      },
       requestTimeout: assistantTimeout,
     );
     try {

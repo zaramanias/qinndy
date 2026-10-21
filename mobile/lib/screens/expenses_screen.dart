@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'receipt_training_export_screen.dart';
 import '../account/currencies.dart';
 import '../assistant/assistant_reply.dart';
+import '../assistant/conversation_history.dart';
 import 'assistant_screen.dart';
 import '../widgets/qinndy_header.dart';
 
@@ -21,6 +22,8 @@ import '../receipts/receipt_models.dart';
 
 class ExpensesScreen extends StatefulWidget {
   final Future<AssistantReply> Function(String)? askAssistant;
+  final Future<AssistantReply> Function(String, List<ConversationTurn>)?
+  askAssistantWithHistory;
   final CurrentUser? user;
   final VoidCallback? onLogout;
   final Future<void> Function()? onDeleteAccount;
@@ -37,6 +40,7 @@ class ExpensesScreen extends StatefulWidget {
     this.onCurrencyRequired,
     this.user,
     this.askAssistant,
+    this.askAssistantWithHistory,
     this.onLogout,
     this.onDeleteAccount,
     this.onChangeCurrency,
@@ -509,6 +513,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                       : _section == 3
                       ? AssistantScreen(
                           send: widget.askAssistant,
+                          sendWithHistory: widget.askAssistantWithHistory,
                           onCurrencyRequired: widget.onCurrencyRequired,
                           onUnauthorized: _unauthorized,
                         )

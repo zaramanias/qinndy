@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 
 import '../assistant/assistant_reply.dart';
+import '../assistant/conversation_history.dart';
 import '../api/api_client.dart';
 import '../design/app_tokens.dart';
 
@@ -18,11 +19,14 @@ class AssistantMessage {
 /// Current screen session only. No token, persistence, financial calculations or logging.
 class AssistantScreen extends StatefulWidget {
   final Future<AssistantReply> Function(String)? send;
+  final Future<AssistantReply> Function(String, List<ConversationTurn>)?
+  sendWithHistory;
   final Future<void> Function() onUnauthorized;
   final Future<String> Function()? onCurrencyRequired;
   const AssistantScreen({
     super.key,
     this.onCurrencyRequired,
+    this.sendWithHistory,
     required this.send,
     required this.onUnauthorized,
   });
@@ -34,6 +38,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
   final _input = TextEditingController();
   final _scroll = ScrollController();
   final _messages = <AssistantMessage>[];
+  final _dialogue = <ConversationTurn>[];
   bool _busy = false;
   String? _inputError;
   @override
@@ -56,7 +61,9 @@ class _AssistantScreenState extends State<AssistantScreen> {
   }
 
   Future<void> _send() async {
-    if (_busy || widget.send == null) return;
+    if (_busy || (widget.send == null && widget.sendWithHistory == null)) {
+      return;
+    }
     final text = _input.text.trim();
     if (text.isEmpty) return;
     if (utf8.encode(text).length > 4096) {
@@ -71,8 +78,18 @@ class _AssistantScreenState extends State<AssistantScreen> {
     });
     _bottom();
     try {
-      final result = await widget.send!(text);
+      final result = widget.sendWithHistory != null
+          ? await widget.sendWithHistory!(text, boundedHistory(_dialogue))
+          : await widget.send!(text);
       if (!mounted) return;
+      if (result.ok &&
+          result.answer != null &&
+          result.answer!.trim().isNotEmpty) {
+        _dialogue.addAll([
+          ConversationTurn('user', text),
+          ConversationTurn('assistant', result.answer!),
+        ]);
+      }
       final displayText =
           result.answer != null && result.answer!.trim().isNotEmpty
           ? result.answer!
@@ -208,7 +225,9 @@ class _AssistantScreenState extends State<AssistantScreen> {
             Expanded(
               child: TextField(
                 controller: _input,
-                enabled: !_busy && widget.send != null,
+                enabled:
+                    !_busy &&
+                    (widget.send != null || widget.sendWithHistory != null),
                 minLines: 1,
                 maxLines: 4,
                 decoration: InputDecoration(
@@ -226,7 +245,11 @@ class _AssistantScreenState extends State<AssistantScreen> {
             ),
             const SizedBox(width: 8),
             IconButton.filled(
-              onPressed: _busy || widget.send == null ? null : _send,
+              onPressed:
+                  _busy ||
+                      (widget.send == null && widget.sendWithHistory == null)
+                  ? null
+                  : _send,
               tooltip: 'Отправить',
               icon: const Icon(Icons.send_rounded),
             ),

@@ -107,7 +107,7 @@ def test_most_group_rank_not_first_lexical_page(calculations,database):
     ('RANGE','с 2026-09-01 по 2026-09-30','2026-09-01','2026-10-01'),
     ('RANGE','[2026-09-01,2026-10-01)','2026-09-01','2026-10-01'),
     ('LAST_MONTH','прошлый месяц','2026-09-01','2026-10-01'),
-    ('THIS_MONTH','этот месяц','2026-10-01','2026-11-01'),
+    ('THIS_MONTH','этот месяц','2026-10-01','2026-10-06'),
     ('TODAY','сегодня','2026-10-05','2026-10-06'),
     ('YESTERDAY','вчера','2026-10-04','2026-10-05'),
     ('LAST_DAYS','последние 7 дней','2026-09-29','2026-10-06'),
@@ -121,10 +121,11 @@ def test_period_source_binding_and_relative_inputs(calculations):
     p=payload(first_period={'kind':'LAST_MONTH','phrase':'прошлый месяц'})
     result,_=ask(calculations,'Сколько потратил за прошлый месяц?',p)
     assert result['data']['period']=={'date_from':'2026-09-01','date_to_exclusive':'2026-10-01'}
-    result,_=ask(calculations,'Сколько потратил?',payload())
+    result,_=ask(calculations,'Подведи итоги',payload())
     assert result['status']=='INVALID_MODEL_OUTPUT' and result['tool_calls']==0
     result,_=ask(calculations,'Сколько потратил?',payload(first_period=None))
-    assert result['status']=='CLARIFICATION_REQUIRED'
+    assert result['status']=='ANSWERED'
+    assert 'DEFAULT_CURRENT_MONTH_TO_DATE' in result['warnings']
 
 
 def test_year_assumption_disclosed(calculations):
