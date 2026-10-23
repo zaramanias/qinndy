@@ -394,13 +394,21 @@ class EvidenceReader:
                     if date.fromisoformat(row['date']).isoformat() != row['date']:raise ValueError()
                 except (ValueError,TypeError):
                     raise EvidenceReadError('invalid_purchase_date') from None
-                first = self._items_page(c, row['id'], 50, 0)
-                persisted += int(bool(first.rows))
-                page = first; receipt_items = list(page.rows)
-                while page.has_more and len(receipt_items) < 200:
-                    page = self._items_page(c, row['id'], 50, len(receipt_items))
+                receipt_items = []; page_size = 50
+                while True:
+                    try:
+                        page = self._items_page(c, row['id'], page_size, len(receipt_items))
+                    except EvidenceReadError as exc:
+                        # Internal pages may shrink; public output bounds stay intact.
+                        if str(exc) != 'output_limit_exceeded' or page_size == 1:
+                            raise
+                        page_size //= 2
+                        continue
                     receipt_items.extend(page.rows)
-                if page.has_more:
+                    if not page.has_more or len(receipt_items) >= 200:
+                        break
+                persisted += int(bool(receipt_items))
+                if page.has_more or len(receipt_items) > 200:
                     raise EvidenceReadError('calculation_record_limit_exceeded')
                 items.extend((self._expense(row), item) for item in receipt_items)
                 if len(items) > 2000:
