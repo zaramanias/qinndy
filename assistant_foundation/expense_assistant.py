@@ -371,8 +371,9 @@ class ExpenseAssistant:
             return finish('UNSUPPORTED', 'Пока могу показать суммы, списки и сравнения расходов, количество и места покупок. Советы по экономии, бюджеты, причины роста и сравнение цен пока недоступны.')
         try:
             payload, source_text, user_context, slot_changes = resolve(text, history, self.today)
-            resolved_month_ellipsis = payload is not None and payload.get('first_period') == {
-                'kind': 'THIS_MONTH', 'phrase': 'в этом'}
+            resolved_month_ellipsis = payload is not None and payload.get('intent') != 'COMPARE' and payload.get('first_period') in (
+                {'kind': 'THIS_MONTH', 'phrase': 'в этом'},
+                {'kind': 'LAST_MONTH', 'phrase': 'в прошлом'})
         except UnsupportedMeasurement:
             return measurement_clarification()
         except MissingAntecedent:
@@ -429,9 +430,11 @@ class ExpenseAssistant:
                 if period is None:continue
                 if not (default_period and period is selection.first_period) and not _bound(period.phrase,source_text):return finish('INVALID_MODEL_OUTPUT')
                 if period.kind == 'LAST_MONTH' and period.phrase.casefold() == 'в прошлом':
-                    if selection.intent != 'COMPARE' or not re.search(r'этом месяце.{0,20}чем в прошлом',text,re.I):return finish('INVALID_MODEL_OUTPUT')
+                    if not (resolved_month_ellipsis and period is selection.first_period):
+                        if selection.intent != 'COMPARE' or not re.search(r'этом месяце.{0,20}чем в прошлом',text,re.I):return finish('INVALID_MODEL_OUTPUT')
                 # Only context-validated backend ellipsis gets a canonical calendar phrase.
-                phrase = 'в этом месяце' if resolved_month_ellipsis and period is selection.first_period else period.phrase
+                phrase = ({'THIS_MONTH': 'в этом месяце', 'LAST_MONTH': 'в прошлом месяце'}[period.kind]
+                          if resolved_month_ellipsis and period is selection.first_period else period.phrase)
                 start,end,codes=map_period(period.kind,phrase,self.today)
                 periods.append((start,end));warnings.extend(codes)
         except PeriodError:return clarify()

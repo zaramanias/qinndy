@@ -5,7 +5,7 @@ Unsupported/ambiguous prior requests break the chain rather than reviving stale 
 """
 import re
 from .expense_language import simple_selection, resolve_category_phrase, requests_measurement
-from .expense_periods import map_period, PeriodError
+from .expense_periods import map_period, PeriodError, has_temporal_control
 from .evidence_reader import EvidenceReadError
 from categories import CANONICAL_CATEGORIES
 
@@ -42,16 +42,19 @@ def period_slot(text, today):
 
 
 def _month_ellipsis(text):
-    return re.fullmatch(r'а\s+в\s+этом[?.!]*', text.strip(), re.I) is not None
+    return re.fullmatch(r'а\s+в\s+(?:этом|прошлом)[?.!]*', text.strip(), re.I) is not None
 
 
 def refinement(text, today, previous=None):
     # Resolve the omitted period unit from user context before treating it as a store.
     if _month_ellipsis(text):
         period = previous.get('first_period') if previous is not None else None
-        if period is None or period['kind'] not in ('THIS_MONTH', 'LAST_MONTH', 'MONTH'):
+        implicit_month = previous is not None and previous['intent'] == 'SPEND' and period is None
+        if not implicit_month and (period is None or period['kind'] not in ('THIS_MONTH', 'LAST_MONTH', 'MONTH')):
             raise MissingAntecedent()
-        return {'first_period': {'kind': 'THIS_MONTH', 'phrase': 'в этом'}}
+        last = re.search(r'прошлом', text, re.I) is not None
+        return {'first_period': {'kind': 'LAST_MONTH' if last else 'THIS_MONTH',
+                                 'phrase': 'в прошлом' if last else 'в этом'}}
     period = period_slot(text, today)
     if period:
         return {'first_period':period}
@@ -69,7 +72,16 @@ def refinement(text, today, previous=None):
 def reconstruct(message, today):
     selected = simple_selection(message)
     if selected is not None:
+        if selected['first_period'] is None and has_temporal_control(message):
+            return None
         return selected
+    # Reuse the existing merchant grammar, without a provider or assistant prose.
+    # Only a complete no-period SPEND query may inherit F1's implicit month.
+    if not has_temporal_control(message) and re.fullmatch(
+            r'сколько (?:я )?потратил(?:а)? в .+?[?.!]*', message.strip(), re.I):
+        selected = simple_selection(message.strip().rstrip('?.!') + ' в этом месяце')
+        if selected is not None and selected['intent'] == 'SPEND':
+            return {**selected, 'first_period': None}
     # Explicit month/year/range from an earlier complete request. No provider
     # replay: strip only a backend-validated contiguous date slot.
     patterns = (
