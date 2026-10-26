@@ -41,7 +41,17 @@ def period_slot(text, today):
     return None
 
 
-def refinement(text, today):
+def _month_ellipsis(text):
+    return re.fullmatch(r'а\s+в\s+этом[?.!]*', text.strip(), re.I) is not None
+
+
+def refinement(text, today, previous=None):
+    # Resolve the omitted period unit from user context before treating it as a store.
+    if _month_ellipsis(text):
+        period = previous.get('first_period') if previous is not None else None
+        if period is None or period['kind'] not in ('THIS_MONTH', 'LAST_MONTH', 'MONTH'):
+            raise MissingAntecedent()
+        return {'first_period': {'kind': 'THIS_MONTH', 'phrase': 'в этом'}}
     period = period_slot(text, today)
     if period:
         return {'first_period':period}
@@ -81,17 +91,27 @@ def reconstruct(message, today):
 
 
 def resolve(text, history, today):
-    change = refinement(text, today)
+    ellipsis = _month_ellipsis(text)
+    change = None if ellipsis else refinement(text, today)
     users = [turn['content'] for turn in history if turn['role'] == 'user']
-    if change is None:
-        return simple_selection(text), text, users, {}
     previous = None
     fallback = None
     changes = {}
     active_start = 0
+    context_start = 0
     for index, message in enumerate(users):
-        delta = refinement(message, today)
+        try:
+            delta = refinement(message, today, previous)
+        except MissingAntecedent:
+            # An unresolved old ellipsis breaks the chain, not a later fresh query.
+            previous = fallback = None
+            changes = {}
+            active_start = index
+            context_start = index + 1
+            continue
         if delta is not None:
+            if context_start and fallback is None:
+                context_start = index + 1
             changes.update(delta)
             if previous is not None:
                 previous = {**previous, **delta}
@@ -100,8 +120,13 @@ def resolve(text, history, today):
             changes = {}
             previous = reconstruct(message, today)
             fallback = message
+    if change is None and not ellipsis:
+        # Preserve ordinary history; omit only chains broken by unresolved ellipsis.
+        return simple_selection(text), text, users[context_start:], {}
     if fallback and requests_measurement(fallback):
         raise UnsupportedMeasurement()
+    if ellipsis:
+        change = refinement(text, today, previous)
     changes.update(change)
     users = users[active_start:]
     if previous is None:

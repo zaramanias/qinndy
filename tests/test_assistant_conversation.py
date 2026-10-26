@@ -334,3 +334,139 @@ def test_item_merchant_query_with_price_keyword_label_is_not_price_comparison(pa
     assert result['status']=='ANSWERED',result
     assert result['data']['metric']=='ITEM_MERCHANTS'
     assert result['data']['merchants']==[]
+
+
+@pytest.mark.parametrize('followup', ['а в этом?', 'а в этом месяце?', 'А  в  ЭТОМ?!'])
+@pytest.mark.parametrize('today,end', [(TODAY, '2026-10-16'), (date(2026, 10, 26), '2026-10-27')])
+def test_month_ellipsis_keeps_merchant_and_uses_mtd(path, followup, today, end):
+    previous = 'сколько я потратил в меркадоне в прошлом месяце?'
+    first, _ = ask(path, previous, today=today)
+    assert first['status'] == 'ANSWERED'
+    history = turns(previous) + [{'role': 'assistant', 'content': first['answer']}]
+    result, provider = ask(path, followup, history, today=today)
+    assert result['status'] == 'ANSWERED', result
+    assert result['data']['filters']['merchant'] == 'mercadona'
+    assert result['data']['period'] == {
+        'date_from': '2026-10-01', 'date_to_exclusive': end}
+    assert result['data']['totals'][0]['value'] == '40.97'
+    provider.interpret.assert_not_called()
+
+
+@pytest.mark.parametrize('period', ['в прошлом месяце', 'в этом месяце',
+                                  'за сентябрь 2026', 'за 2026-09'])
+def test_month_ellipsis_keeps_category_with_explicit_month_antecedent(path, period):
+    result, provider = ask(path, 'а в этом?', turns('Сколько я потратил на продукты ' + period + '?'))
+    assert result['status'] == 'ANSWERED', result
+    assert result['data']['filters']['category'] == 'groceries'
+    assert result['data']['period']['date_from'] == '2026-10-01'
+    provider.interpret.assert_not_called()
+
+
+@pytest.mark.parametrize('history', [[], turns('Сколько я потратил?'),
+    turns('Сколько я потратил в меркадоне вчера?'),
+    turns('Сколько я потратил в меркадоне на прошлой неделе?'),
+    turns('Сколько я потратил в меркадоне последние 30 дней?'),
+    turns('Сколько я потратил в меркадоне за 2026?'),
+    turns('Сколько я потратил в меркадоне с 2026-09-01 по 2026-09-30?'),
+    turns('Подведи итоги'),
+    [{'role': 'assistant', 'content': 'В прошлом месяце в Mercadona.'}],
+])
+def test_month_ellipsis_without_explicit_month_fails_closed(path, history):
+    from assistant_foundation.conversation import refinement, MissingAntecedent
+    with pytest.raises(MissingAntecedent):
+        refinement('а в этом?', TODAY)
+    result, provider = ask(path, 'а в этом?', history)
+    assert result['status'] == 'CLARIFICATION_REQUIRED'
+    assert result['warnings'] == ['MISSING_ANTECEDENT']
+    assert result['data'] is None
+    provider.interpret.assert_not_called()
+
+
+def test_month_ellipsis_survives_following_merchant_refinement(path):
+    history = turns('сколько я потратил в меркадоне в прошлом месяце?', 'а в этом?')
+    result, provider = ask(path, 'а в Lidl?', history)
+    assert result['status'] == 'ANSWERED', result
+    assert result['data']['filters']['merchant'] == 'lidl'
+    assert result['data']['period']['date_to_exclusive'] == '2026-10-16'
+    assert result['data']['totals'][0]['value'] == '3.47'
+    provider.interpret.assert_not_called()
+
+
+def test_real_merchant_refinement_preserves_previous_month(path):
+    result, provider = ask(path, 'а в Lidl?', turns(
+        'сколько я потратил в меркадоне в прошлом месяце?'))
+    assert result['status'] == 'ANSWERED', result
+    assert result['data']['filters']['merchant'] == 'lidl'
+    assert result['data']['period'] == {
+        'date_from': '2026-09-01', 'date_to_exclusive': '2026-10-01'}
+    provider.interpret.assert_not_called()
+
+
+def test_unresolved_old_ellipsis_does_not_poison_fresh_monthly_query(path):
+    result, provider = ask(path, 'а в этом?', turns(
+        'Сколько я потратил вчера?', 'а в этом?',
+        'сколько я потратил в меркадоне в прошлом месяце?'))
+    assert result['status'] == 'ANSWERED', result
+    assert result['data']['filters']['merchant'] == 'mercadona'
+    provider.interpret.assert_not_called()
+
+
+def test_http_exact_merchant_month_ellipsis(http_client):
+    from api_expense_assistant import ExpenseAssistantRequest
+    previous = 'сколько я потратил в меркадоне в прошлом месяце?'
+    first = http_client.post('/assistant/expenses', json={'message': previous})
+    assert first.status_code == 200 and first.json()['status'] == 'ANSWERED'
+    body = {'message': 'а в этом?', 'history': turns(previous) + [
+        {'role': 'assistant', 'content': first.json()['answer']}]}
+    parsed = ExpenseAssistantRequest.model_validate(body)
+    assert [turn.role for turn in parsed.history] == ['user', 'assistant']
+    response = http_client.post('/assistant/expenses', json=parsed.model_dump())
+    assert response.status_code == 200
+    result = response.json()
+    assert result['status'] == 'ANSWERED', result
+    assert result['data']['filters']['merchant'] == 'mercadona'
+    assert result['data']['period'] == {
+        'date_from': '2026-10-01', 'date_to_exclusive': '2026-10-16'}
+    assert result['data']['totals'][0]['value'] == '40.97'
+
+
+def test_provider_cannot_introduce_unvalidated_short_month(path):
+    result, provider = ask(path, 'Сколько я потратил в этом?', response=payload(
+        first_period={'kind': 'THIS_MONTH', 'phrase': 'в этом'}))
+    assert provider.interpret.call_count == 1
+    assert result['status'] != 'ANSWERED'
+    assert result['data'] is None
+
+
+@pytest.mark.parametrize('history,expected', [
+    (turns('Сколько я потратил вчера?', 'а в этом?'), []),
+    (turns('Сколько я потратил вчера?', 'а в этом?',
+           'сколько я потратил в меркадоне в прошлом месяце?'),
+     turns('сколько я потратил в меркадоне в прошлом месяце?')),
+    (turns('сколько я потратил в меркадоне в прошлом месяце?', 'а в этом?'),
+     turns('сколько я потратил в меркадоне в прошлом месяце?', 'а в этом?')),
+    (turns('Сколько я потратил вчера?', 'Сколько я потратил на продукты?'),
+     turns('Сколько я потратил вчера?', 'Сколько я потратил на продукты?')),
+    (turns('Сколько я потратил вчера?', 'а в этом?', 'а в Lidl?',
+           'сколько я потратил в меркадоне в прошлом месяце?'),
+     turns('сколько я потратил в меркадоне в прошлом месяце?')),
+    (turns('Сколько я потратил вчера?', 'а в этом?', 'а в Lidl?'), []),
+])
+def test_fresh_provider_query_receives_only_unbroken_user_context(path, history, expected):
+    from assistant_foundation.conversation import resolve
+    question = 'Подведи мои итоги за октябрь 2026'
+    history = history + [{'role': 'assistant', 'content': 'SYNTHETIC ASSISTANT PROSE'}]
+    selected, source, users, changes = resolve(question, history, TODAY)
+    assert selected is None and source == question and changes == {}
+    assert users == [turn['content'] for turn in expected]
+    result, provider = ask(path, question, history, response=payload(
+        first_period={'kind': 'MONTH', 'phrase': 'октябрь 2026'}))
+    assert result['status'] == 'ANSWERED', result
+    assert result['data']['totals'][0]['value'] == '45.44'
+    provider.interpret.assert_called_once()
+    captured = provider.interpret.call_args.args[0]
+    if expected:
+        assert json.loads(captured) == {'message': question, 'history': expected}
+    else:
+        # Existing transport contract uses plain text when no context remains.
+        assert captured == question
