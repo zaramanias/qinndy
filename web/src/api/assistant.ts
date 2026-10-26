@@ -53,12 +53,24 @@ export function assistantResponseText(response: AssistantResponse): string {
     case 'INVALID_MODEL_OUTPUT': return 'Не удалось обработать ответ. Попробуйте ещё раз.'
   }
 }
-export async function askExpenseAssistant(input: string): Promise<AssistantResponse> {
+export interface ConversationTurn { role: 'user' | 'assistant'; content: string }
+export function boundedAssistantHistory(turns: ConversationTurn[]): ConversationTurn[] {
+  const selected: ConversationTurn[] = []
+  let bytes = 0
+  for (const turn of [...turns].reverse()) {
+    const size = new TextEncoder().encode(turn.content).length
+    if (!turn.content.trim() || [...turn.content].length > 4096 || size > 4096) break
+    if (selected.length === 8 || bytes + size > 16384) break
+    selected.push({ role: turn.role, content: turn.content }); bytes += size
+  }
+  return selected.reverse()
+}
+export async function askExpenseAssistant(input: string, history: ConversationTurn[] = []): Promise<AssistantResponse> {
   const message = validateAssistantMessage(input)
   let response: Response
   try {
     response = await apiFetch('/assistant/expenses', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ message }), signal: AbortSignal.timeout(55000) }, true, [502, 503])
+      body: JSON.stringify({ message, ...(history.length ? { history: boundedAssistantHistory(history) } : {}) }), signal: AbortSignal.timeout(55000) }, true, [502, 503])
   } catch (error) {
     if (error instanceof ApiError) {
       if (error.status === 401) throw error
