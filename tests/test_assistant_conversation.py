@@ -563,3 +563,80 @@ def test_broken_last_month_ellipsis_prunes_provider_history(path):
                            response=payload(first_period={'kind': 'MONTH', 'phrase': 'октябрь 2026'}))
     assert result['status'] == 'ANSWERED'
     assert provider.interpret.call_args.args[0] == question
+
+
+@pytest.mark.parametrize('merchant', ['Mercadona', 'MERCADONA', 'меркадона', 'Меркадоне'])
+@pytest.mark.parametrize('wording', [
+    'Сколько я потратил в этом месяце в {merchant}?',
+    'Сколько я потратил в {merchant} в этом месяце?',
+])
+def test_period_removal_join_reconstructs_merchant_spend(path, merchant, wording):
+    from assistant_foundation.expense_language import simple_selection
+    from assistant_foundation.conversation import reconstruct, resolve
+    question = wording.format(merchant=merchant)
+    selected = simple_selection(question)
+    assert selected is not None
+    assert selected['intent'] == 'SPEND' and selected['tool'] == 'spend_summary'
+    assert selected['merchant_phrase'] == merchant.lower()
+    assert selected['first_period'] == {'kind': 'THIS_MONTH', 'phrase': 'в этом месяце'}
+    assert reconstruct(question, TODAY) == selected
+    result, provider = ask(path, question)
+    assert result['status'] == 'ANSWERED', result
+    assert result['data']['filters']['merchant'] == 'mercadona'
+    provider.interpret.assert_not_called()
+    _, source, _, _ = resolve('А в прошлом?', turns(question), TODAY)
+    assert source == question + '\nА в прошлом?'
+
+
+def test_period_join_preserves_other_whitespace():
+    from assistant_foundation.expense_language import simple_selection
+    selected = simple_selection('Сколько я потратил в этом месяце в Synthetic  Shop?')
+    assert selected['merchant_phrase'] == 'synthetic  shop'
+    # This fix must not normalize unrelated grammar whitespace globally.
+    assert simple_selection('Сколько  я потратил в этом месяце в Mercadona?') is None
+
+
+@pytest.mark.parametrize('old_context', [False, True])
+def test_exact_period_before_merchant_history(path, old_context):
+    from assistant_foundation.conversation import resolve
+    previous = 'Сколько я потратил в этом месяце в меркадона?'
+    history = (turns('сколько я потратил в меркадоне в прошлом месяце?') + [
+        {'role': 'assistant', 'content': 'В Mercadona в прошлом месяце вы потратили 82,17 EUR.'}]
+        if old_context else [])
+    history += turns(previous) + [{'role': 'assistant', 'content':
+        'В этом месяце в Mercadona сохранённых расходов пока нет.'}]
+    selected, source, users, changes = resolve('А в прошлом?', history, TODAY)
+    assert selected['merchant_phrase'] == 'меркадона'
+    assert selected['first_period'] == {'kind': 'LAST_MONTH', 'phrase': 'в прошлом'}
+    assert source == previous + '\nА в прошлом?'
+    assert users == [previous] and changes == {}
+    result, provider = ask(path, 'А в прошлом?', history)
+    assert result['status'] == 'ANSWERED', result
+    assert result['data']['filters']['merchant'] == 'mercadona'
+    assert result['data']['period'] == {
+        'date_from': '2026-09-01', 'date_to_exclusive': '2026-10-01'}
+    assert result['data']['totals'][0]['value'] == '8.87'
+    provider.interpret.assert_not_called()
+
+
+def test_http_exact_period_before_merchant_full_history(http_client, path):
+    from api_expense_assistant import ExpenseAssistantRequest
+    with sqlite3.connect(path) as conn:
+        conn.execute("DELETE FROM expenses WHERE user_id=7 AND date >= '2026-10-01'")
+    old = turns('сколько я потратил в меркадоне в прошлом месяце?') + [
+        {'role': 'assistant', 'content': 'В Mercadona в прошлом месяце вы потратили 82,17 EUR.'}]
+    question = 'Сколько я потратил в этом месяце в меркадона?'
+    first = http_client.post('/assistant/expenses', json={'message': question, 'history': old})
+    assert first.status_code == 200 and first.json()['status'] == 'ANSWERED'
+    assert first.json()['answer'] == 'В этом месяце в Mercadona сохранённых расходов пока нет.'
+    assert first.json()['data']['totals'] == []
+    body = ExpenseAssistantRequest.model_validate({'message': 'А в прошлом?',
+        'history': old + turns(question) + [{'role': 'assistant', 'content': first.json()['answer']}]})
+    response = http_client.post('/assistant/expenses', json=body.model_dump())
+    assert response.status_code == 200
+    result = response.json()
+    assert result['status'] == 'ANSWERED', result
+    assert result['data']['filters']['merchant'] == 'mercadona'
+    assert result['data']['period'] == {
+        'date_from': '2026-09-01', 'date_to_exclusive': '2026-10-01'}
+    assert result['data']['totals'][0]['value'] == '8.87'

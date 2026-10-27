@@ -147,7 +147,8 @@ def simple_selection(text):
         return None
     if hits:
         a,b,period = hits[0]
-        rest = (t[:a]+t[b:]).strip()
+        # Normalize only the join left by removing the validated period span.
+        rest = (t[:a].rstrip() + ' ' + t[b:].lstrip()).strip()
         rest = re.sub(r'\s+(?:за|в|на)$','',rest).strip()
         base['first_period'] = period
     else:
