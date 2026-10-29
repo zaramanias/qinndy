@@ -71,13 +71,13 @@ def events(emitted):
     return emitted
 
 
-def assert_event(emitted, result, stage, reason, exception_type='none'):
+def assert_event(emitted, result, stage, reason, exception_type='none', metadata=''):
     assert len(emitted) == 1
     line = emitted[0]
     assert type(line) is bytes and len(line) <= 512
     assert line == (
         f'MESSAGE={EVENT} stage={stage} reason={reason} request_id={result["request_id"]} '
-        f'exception_type={exception_type}\nPRIORITY=4\nSYSLOG_IDENTIFIER=qinndy-api\n').encode('ascii')
+        f'exception_type={exception_type}{metadata}\nPRIORITY=4\nSYSLOG_IDENTIFIER=qinndy-api\n').encode('ascii')
     assert len(result['request_id']) == 32 and int(result['request_id'], 16) >= 0
     for private in ('PRIVATE_QUESTION', 'PRIVATE_PROVIDER', 'PRIVATE_HISTORY',
                     'PRIVATE_EXCEPTION', 'PRIVATE_CLASS', 'Bearer SECRET_TOKEN',
@@ -123,8 +123,54 @@ def ask(calculations, value=None, exception=None):
 ])
 def test_guard_attribution(calculations, emitted, changes, stage, reason):
     result = ask(calculations, payload(**changes))
-    assert_event(emitted, result, stage, reason)
+    metadata = (' item_mode=0 item_phrase_present=1 intent=SPEND tool=spend_summary'
+                if reason == 'item_phrase_mismatch' else '')
+    assert_event(emitted, result, stage, reason, metadata=metadata)
     assert result['answer'] is None
+
+
+@pytest.mark.parametrize('intent,tool,phrase,metadata', [
+    ('SPEND', 'spend_summary', 'PRIVATE_ITEM_SENTINEL',
+     ' item_mode=0 item_phrase_present=1 intent=SPEND tool=spend_summary'),
+    ('ITEM_SPEND', 'receipt_items', None,
+     ' item_mode=1 item_phrase_present=0 intent=ITEM_SPEND tool=receipt_items'),
+])
+def test_item_mismatch_http_metadata(api_client, emitted, intent, tool, phrase, metadata):
+    client, _, provider = api_client
+    provider.interpret.return_value = payload(intent=intent, tool=tool, item_phrase=phrase)
+    response = client.post('/assistant/expenses', headers={'Authorization': 'Bearer A'},
+                           json={'message': QUESTION})
+    assert response.status_code == 502
+    assert response.headers['content-type'] == 'application/json'
+    result = response.json()
+    assert_event(emitted, result, 'selection_validation', 'item_phrase_mismatch', metadata=metadata)
+    assert b'PRIVATE_ITEM_SENTINEL' not in emitted[0]
+    assert result['answer'] is None
+
+
+def test_valid_item_selection_has_no_mismatch_event(calculations, emitted, monkeypatch):
+    monkeypatch.setattr(EvidenceReader, 'item_calculation_snapshot', Mock(return_value=([], 0, 0)))
+    result = ask(calculations, payload(intent='ITEM_SPEND', tool='receipt_items', item_phrase='молоко'))
+    assert result['status'] == 'ANSWERED'
+    assert result['tool'] == 'receipt_items'
+    assert emitted == []
+
+
+@pytest.mark.parametrize('field', ['intent', 'tool'])
+def test_item_mismatch_unknown_metadata_is_allowlisted(calculations, emitted, monkeypatch, field):
+    # Bypass schema validation and the preceding intent/tool guard solely to
+    # exercise metadata defence in depth; normal provider values cannot do this.
+    selected = runtime.Selection.model_validate(payload(item_phrase='PRIVATE_ITEM_SENTINEL'))
+    selected = selected.model_copy(update={field: 'PRIVATE_DYNAMIC_SENTINEL'})
+    monkeypatch.setattr(runtime.Selection, 'model_validate', Mock(return_value=selected))
+    monkeypatch.setattr(runtime, 'OPS', {selected.intent: selected.tool})
+    result = ask(calculations, payload())
+    intent = 'none' if field == 'intent' else 'SPEND'
+    tool = 'none' if field == 'tool' else 'spend_summary'
+    assert_event(emitted, result, 'selection_validation', 'item_phrase_mismatch',
+                 metadata=f' item_mode=0 item_phrase_present=1 intent={intent} tool={tool}')
+    assert b'PRIVATE_DYNAMIC_SENTINEL' not in emitted[0]
+    assert b'PRIVATE_ITEM_SENTINEL' not in emitted[0]
 
 
 @pytest.mark.parametrize('value,reason,exception_type', [
@@ -463,6 +509,20 @@ def test_real_unavailable_journal_preserves_response(
 
 def test_real_full_datagram_queue_drops_without_waiting(
         api_client, local_journal, caplog, capfd, monkeypatch):
+    attempts = []
+    created = []
+
+    class ObservedSocket(socket.socket):
+        def sendto(self, content, flags, address):
+            attempts.append((self.gettimeout(), flags, address))
+            return super().sendto(content, flags, address)
+
+    def factory(*args):
+        sink = ObservedSocket(*args)
+        created.append(sink)
+        return sink
+
+    monkeypatch.setattr(runtime, '_journal_socket', factory)
     with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as receiver, \
             socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as filler:
         receiver.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 4096)
@@ -471,8 +531,8 @@ def test_real_full_datagram_queue_drops_without_waiting(
         filler.setblocking(False)
         for count in range(10000):
             try:
-                # One-byte packets also consume any tail space that could still
-                # accept a diagnostic smaller than a 512-byte filler packet.
+                # Reach real backpressure on the filler socket. This does not
+                # guarantee the same result for a different private sender.
                 filler.sendto(b'F', socket.MSG_DONTWAIT, local_journal)
             except OSError as exc:
                 assert exc.errno in (errno.EAGAIN, errno.EWOULDBLOCK, errno.ENOBUFS)
@@ -486,14 +546,22 @@ def test_real_full_datagram_queue_drops_without_waiting(
         with ThreadPoolExecutor(max_workers=1) as pool:
             future = pool.submit(api_failure, api_client, monkeypatch, 'interpretation')
             try:
-                response, _ = future.result(timeout=2)
+                response, result = future.result(timeout=5)
+                # No receiver drain has happened: completion cannot depend on it.
+                assert drained == []
+                assert len(created) == 1 and created[0].fileno() == -1
+                assert attempts == [(0.0, socket.MSG_DONTWAIT, local_journal)]
             finally:
                 while True:
                     try:
                         drained.append(receiver.recv(1024))
                     except BlockingIOError:
                         break
-        assert drained and all(packet == b'F' for packet in drained)
+        assert b'F' in drained
+        delivered = [packet for packet in drained if packet != b'F']
+        assert len(delivered) <= 1  # Immediate delivery and immediate drop are both valid.
+        if delivered:
+            assert_event(delivered, result, 'interpretation', 'provider_exception', 'RuntimeError')
         assert_no_private_fallback(response, caplog, capfd)
 
 

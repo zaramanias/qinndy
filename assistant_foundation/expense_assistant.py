@@ -10,7 +10,7 @@ import re
 import socket
 from socket import socket as _journal_socket
 import uuid
-from typing import Annotated, Literal
+from typing import Annotated, Literal, get_args
 from zoneinfo import ZoneInfo
 
 from pydantic import Field, StrictStr, StrictInt, ValidationError
@@ -67,6 +67,9 @@ class Selection(StrictModel):
 OPS = {'SPEND':'spend_summary','COUNT':'spend_summary','TOP':'top_expenses','GROUP':'spend_by_group',
        'MOST':'spend_by_group','COMPARE':'compare_periods','LIST':'list_expenses',
        **{k:'receipt_items' for k in ('ITEM_QUANTITY','ITEM_SPEND','ITEM_FREQUENCY','ITEM_MERCHANTS')}}
+
+_INVALID_OUTPUT_INTENTS = frozenset(OPS)
+_INVALID_OUTPUT_TOOLS = frozenset(get_args(ToolName))
 
 INSTRUCTIONS = '''Classify/extract one RU/ES/EN expense question, NOT an answer or financial facts.
 Select exactly one allowed tool or UNSUPPORTED/CLARIFICATION. Never SQL, scope overrides,
@@ -385,6 +388,14 @@ class ExpenseAssistant:
                     # Native journal fields: ASCII KEY=value lines, one entry/datagram.
                     message = (f'expense_assistant_invalid_model_output stage={stage} reason={reason} '
                                f'request_id={request_id} exception_type={exception_type}')
+                    if stage == 'selection_validation' and reason == 'item_phrase_mismatch':
+                        intent = (selection.intent if type(selection.intent) is str
+                                  and selection.intent in _INVALID_OUTPUT_INTENTS else 'none')
+                        tool = (selection.tool if type(selection.tool) is str
+                                and selection.tool in _INVALID_OUTPUT_TOOLS else 'none')
+                        message += (f' item_mode={int(selection.tool == "receipt_items")}'
+                                    f' item_phrase_present={int(selection.item_phrase is not None)}'
+                                    f' intent={intent} tool={tool}')
                     datagram = ('MESSAGE=' + message + '\nPRIORITY=4\nSYSLOG_IDENTIFIER=qinndy-api\n').encode('ascii')
                     if len(datagram) <= 512:
                         with _journal_socket(socket.AF_UNIX, socket.SOCK_DGRAM) as sink:
