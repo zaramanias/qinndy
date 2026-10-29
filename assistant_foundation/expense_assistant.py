@@ -396,6 +396,17 @@ class ExpenseAssistant:
                         message += (f' item_mode={int(selection.tool == "receipt_items")}'
                                     f' item_phrase_present={int(selection.item_phrase is not None)}'
                                     f' intent={intent} tool={tool}')
+                    elif stage == 'selection_validation' and reason == 'category_phrase_mismatch':
+                        category = (selection.category if type(selection.category) is str
+                                    and selection.category in CANONICAL_CATEGORIES else 'none')
+                        intent = (selection.intent if type(selection.intent) is str
+                                  and selection.intent in _INVALID_OUTPUT_INTENTS else 'none')
+                        tool = (selection.tool if type(selection.tool) is str
+                                and selection.tool in _INVALID_OUTPUT_TOOLS else 'none')
+                        message += (f' category_present={int(selection.category is not None)}'
+                                    f' category_phrase_present={int(selection.category_phrase is not None)}'
+                                    f' category={category} intent={intent} tool={tool}'
+                                    f' item_phrase_present={int(selection.item_phrase is not None)}')
                     datagram = ('MESSAGE=' + message + '\nPRIORITY=4\nSYSLOG_IDENTIFIER=qinndy-api\n').encode('ascii')
                     if len(datagram) <= 512:
                         with _journal_socket(socket.AF_UNIX, socket.SOCK_DGRAM) as sink:

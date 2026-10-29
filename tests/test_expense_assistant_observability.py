@@ -125,6 +125,9 @@ def test_guard_attribution(calculations, emitted, changes, stage, reason):
     result = ask(calculations, payload(**changes))
     metadata = (' item_mode=0 item_phrase_present=1 intent=SPEND tool=spend_summary'
                 if reason == 'item_phrase_mismatch' else '')
+    if reason == 'category_phrase_mismatch':
+        metadata = (' category_present=1 category_phrase_present=0 category=groceries'
+                    ' intent=SPEND tool=spend_summary item_phrase_present=0')
     assert_event(emitted, result, stage, reason, metadata=metadata)
     assert result['answer'] is None
 
@@ -153,6 +156,32 @@ def test_valid_item_selection_has_no_mismatch_event(calculations, emitted, monke
     result = ask(calculations, payload(intent='ITEM_SPEND', tool='receipt_items', item_phrase='молоко'))
     assert result['status'] == 'ANSWERED'
     assert result['tool'] == 'receipt_items'
+    assert emitted == []
+
+
+@pytest.mark.parametrize('category,phrase,metadata', [
+    ('groceries', None, ' category_present=1 category_phrase_present=0 category=groceries'),
+    (None, 'PRIVATE_CATEGORY_PHRASE', ' category_present=0 category_phrase_present=1 category=none'),
+    ('PRIVATE_CATEGORY_VALUE', None, ' category_present=1 category_phrase_present=0 category=none'),
+])
+def test_category_mismatch_http_metadata(api_client, emitted, category, phrase, metadata):
+    client, _, provider = api_client
+    provider.interpret.return_value = payload(category=category, category_phrase=phrase)
+    response = client.post('/assistant/expenses', headers={'Authorization': 'Bearer A'},
+                           json={'message': QUESTION + ' PRIVATE_CATEGORY_PHRASE'})
+    assert response.status_code == 502
+    assert response.headers['content-type'] == 'application/json'
+    result = response.json()
+    assert_event(emitted, result, 'selection_validation', 'category_phrase_mismatch',
+                 metadata=metadata + ' intent=SPEND tool=spend_summary item_phrase_present=0')
+    assert b'PRIVATE_CATEGORY' not in emitted[0]
+    assert result['answer'] is None
+
+
+@pytest.mark.parametrize('category,phrase', [('groceries', 'продукты'), (None, None)])
+def test_valid_category_pair_has_no_failure_event(calculations, emitted, category, phrase):
+    result = ask(calculations, payload(category=category, category_phrase=phrase))
+    assert result['status'] == 'ANSWERED'
     assert emitted == []
 
 
