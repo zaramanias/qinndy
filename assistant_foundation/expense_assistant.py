@@ -7,11 +7,13 @@ from datetime import date, datetime, timedelta
 from decimal import Decimal
 import json
 import re
+import socket
+from socket import socket as _journal_socket
 import uuid
 from typing import Annotated, Literal
 from zoneinfo import ZoneInfo
 
-from pydantic import Field, StrictStr, StrictInt
+from pydantic import Field, StrictStr, StrictInt, ValidationError
 from categories import CANONICAL_CATEGORIES
 from .product_tools import StrictModel
 from .service import alias_key
@@ -23,6 +25,22 @@ from .currency_policy import expense_denomination as denomination
 from .item_assistant import select_items, calculate_items, render_items
 from .expense_tools import ExpenseToolDispatcher, SCHEMAS, ToolName
 from .conversation import resolve, MissingAntecedent, UnsupportedMeasurement
+
+_INVALID_OUTPUT_JOURNAL_SOCKET = '/run/systemd/journal/socket'
+_INVALID_OUTPUT_STAGES = frozenset({
+    'interpretation', 'selection_validation', 'period_validation',
+    'item_snapshot', 'item_relevance', 'item_calculation', 'item_render',
+})
+_INVALID_OUTPUT_REASONS = frozenset({
+    'setup_exception', 'provider_exception', 'payload_serialization', 'payload_size',
+    'selection_schema', 'followup_schema', 'intent_tool_mismatch',
+    'item_phrase_mismatch', 'forbidden_item_controls', 'compare_period_mismatch',
+    'merchant_source_binding', 'category_source_binding', 'item_source_binding',
+    'category_phrase_mismatch', 'unsupported_category', 'category_merchant_collision',
+    'forbidden_pagination', 'forbidden_group_by', 'period_source_binding',
+    'unconfirmed_short_last_month', 'invalid_snapshot', 'invalid_relevance_result',
+    'invalid_calculation', 'invalid_render',
+})
 
 
 class PeriodSelection(StrictModel):
@@ -354,6 +372,27 @@ class ExpenseAssistant:
                     'ok':status in ('ANSWERED','UNSUPPORTED','CLARIFICATION_REQUIRED'),
                     'status':status,'answer':answer,'tool':None,'tool_calls':0,'data':None,
                     'warnings':[],'reference_date':self.today.isoformat(),**more}
+        def invalid(stage, reason, answer=None, exception=None):
+            try:
+                if (type(stage) is str and stage in _INVALID_OUTPUT_STAGES
+                        and type(reason) is str and reason in _INVALID_OUTPUT_REASONS
+                        and type(request_id) is str and re.fullmatch(r'[a-f0-9]{32}', request_id)):
+                    # No exception names/messages or stdlib logging error fallback.
+                    exception_type = 'none' if exception is None else next((name for cls, name in (
+                        (ValidationError, 'ValidationError'), (TypeError, 'TypeError'),
+                        (ValueError, 'ValueError'), (RuntimeError, 'RuntimeError'),
+                    ) if isinstance(exception, cls)), 'OtherException')
+                    # Native journal fields: ASCII KEY=value lines, one entry/datagram.
+                    message = (f'expense_assistant_invalid_model_output stage={stage} reason={reason} '
+                               f'request_id={request_id} exception_type={exception_type}')
+                    datagram = ('MESSAGE=' + message + '\nPRIORITY=4\nSYSLOG_IDENTIFIER=qinndy-api\n').encode('ascii')
+                    if len(datagram) <= 512:
+                        with _journal_socket(socket.AF_UNIX, socket.SOCK_DGRAM) as sink:
+                            sink.setblocking(False)  # Private fd; also disables Python timeout waits.
+                            sink.sendto(datagram, socket.MSG_DONTWAIT, _INVALID_OUTPUT_JOURNAL_SOCKET)
+            except Exception:
+                pass  # Observability must never replace the application result.
+            return finish('INVALID_MODEL_OUTPUT', answer)
         clarify=lambda:finish('CLARIFICATION_REQUIRED',_say(language,'Уточните недостающую часть запроса: период, вид итога или фильтр. Явные даты можно указать как сентябрь 2026 или последние 7 дней.','Please clarify the missing period, metric or filter.','Aclara el período, la medida o el filtro que falta.'),warnings=['REQUIRED_SLOT'])
         if type(text) is not str or not text.strip() or len(text.encode())>4096:
             return finish('INVALID_INPUT')
@@ -378,6 +417,7 @@ class ExpenseAssistant:
             return measurement_clarification()
         except MissingAntecedent:
             return finish('CLARIFICATION_REQUIRED', 'Уточните, что посчитать: предыдущий запрос не удалось однозначно восстановить.', warnings=['MISSING_ANTECEDENT'])
+        interpretation_reason = 'setup_exception'
         try:
             instructions=INSTRUCTIONS+'\nBackend reference date: '+self.today.isoformat()+'. Timezone Europe/Madrid.\nCanonical categories: '+json.dumps(CANONICAL_CATEGORIES)+'\nTool whitelist schemas (date_to exclusive): '+json.dumps(SCHEMAS)
             if payload is None:
@@ -388,39 +428,49 @@ class ExpenseAssistant:
                     {'message':text,'history':[{'role':'user','content':message} for message in user_context]}, ensure_ascii=False)
                 if slot_changes:
                     instructions += '\nFor a follow-up, classify the last complete user request in history; backend applies the explicit follow-up slots. Never use assistant prose as facts.'
+                interpretation_reason = 'provider_exception'
                 payload=self.provider.interpret(provider_text,schema,instructions)
-            if len(json.dumps(payload,allow_nan=False).encode())>8192:raise ValueError()
+            interpretation_reason = 'payload_serialization'
+            if len(json.dumps(payload,allow_nan=False).encode())>8192:
+                interpretation_reason = 'payload_size'
+                raise ValueError()
+            interpretation_reason = 'selection_schema'
             selection=Selection.model_validate(payload)
             if slot_changes and selection.status == 'SUPPORTED':
                 if selection.intent == 'COMPARE':
                     raise MissingAntecedent()
+                interpretation_reason = 'followup_schema'
                 selection=Selection.model_validate({**selection.model_dump(), **slot_changes})
         except MissingAntecedent:
             return finish('CLARIFICATION_REQUIRED', 'Уточните, какой итог нужно пересчитать.', warnings=['MISSING_ANTECEDENT'])
         except (ProviderFailure,TimeoutError,ConnectionError):return finish('PROVIDER_UNAVAILABLE','Ассистент временно недоступен. Попробуйте позже.')
-        except Exception:return finish('INVALID_MODEL_OUTPUT','Не удалось безопасно обработать вопрос. Уточните запрос.')
+        except Exception as exc:
+            return invalid('interpretation', interpretation_reason,
+                           'Не удалось безопасно обработать вопрос. Уточните запрос.', exc)
         language=selection.language
         if selection.status=='UNSUPPORTED':
             return finish('UNSUPPORTED',_say(language,'Пока доступны итоги, списки и сравнения расходов за указанный период.','I currently support expense summaries, lists and period comparisons.','Por ahora puedo consultar totales, listas y comparaciones de gastos por período.'))
         if selection.status=='CLARIFICATION' or language=='unknown':return clarify()
-        if selection.intent is None or selection.tool!=OPS[selection.intent]:return finish('INVALID_MODEL_OUTPUT')
+        if selection.intent is None or selection.tool!=OPS[selection.intent]:return invalid('selection_validation', 'intent_tool_mismatch')
         item_mode = selection.tool == 'receipt_items'
-        if item_mode != (selection.item_phrase is not None):return finish('INVALID_MODEL_OUTPUT')
-        if item_mode and (selection.category is not None or selection.group_by is not None or selection.limit is not None or selection.offset is not None):return finish('INVALID_MODEL_OUTPUT')
+        if item_mode != (selection.item_phrase is not None):return invalid('selection_validation', 'item_phrase_mismatch')
+        if item_mode and (selection.category is not None or selection.group_by is not None or selection.limit is not None or selection.offset is not None):return invalid('selection_validation', 'forbidden_item_controls')
         default_period = selection.first_period is None and selection.intent != 'COMPARE'
         default_item_period = item_mode and default_period
         if default_period and has_temporal_control(text):return clarify()
         if default_period:
             selection=selection.model_copy(update={'first_period':PeriodSelection(kind='THIS_MONTH',phrase='этом месяце')})
         if selection.first_period is None:return clarify()
-        if (selection.intent=='COMPARE') != (selection.second_period is not None):return finish('INVALID_MODEL_OUTPUT')
-        for phrase in (selection.merchant_phrase,selection.category_phrase,selection.item_phrase):
-            if phrase is not None and not _bound(phrase,source_text):return finish('INVALID_MODEL_OUTPUT')
-        if (selection.category is None) != (selection.category_phrase is None):return finish('INVALID_MODEL_OUTPUT')
-        if selection.category is not None and selection.category not in CANONICAL_CATEGORIES:return finish('INVALID_MODEL_OUTPUT')
-        if selection.category_phrase and selection.merchant_phrase and alias_key(selection.category_phrase)==alias_key(selection.merchant_phrase):return finish('INVALID_MODEL_OUTPUT')
-        if selection.intent in ('SPEND','COUNT','COMPARE') and (selection.limit is not None or selection.offset is not None):return finish('INVALID_MODEL_OUTPUT')
-        if selection.intent not in ('GROUP','MOST') and selection.group_by is not None:return finish('INVALID_MODEL_OUTPUT')
+        if (selection.intent=='COMPARE') != (selection.second_period is not None):return invalid('selection_validation', 'compare_period_mismatch')
+        for phrase, reason in ((selection.merchant_phrase, 'merchant_source_binding'),
+                               (selection.category_phrase, 'category_source_binding'),
+                               (selection.item_phrase, 'item_source_binding')):
+            if phrase is not None and not _bound(phrase,source_text):return invalid('selection_validation', reason)
+        if (selection.category is None) != (selection.category_phrase is None):return invalid('selection_validation', 'category_phrase_mismatch')
+        if selection.category is not None and selection.category not in CANONICAL_CATEGORIES:return invalid('selection_validation', 'unsupported_category')
+        if selection.category_phrase and selection.merchant_phrase and alias_key(selection.category_phrase)==alias_key(selection.merchant_phrase):return invalid('selection_validation', 'category_merchant_collision')
+        if selection.intent in ('SPEND','COUNT','COMPARE') and (selection.limit is not None or selection.offset is not None):return invalid('selection_validation', 'forbidden_pagination')
+        if selection.intent not in ('GROUP','MOST') and selection.group_by is not None:return invalid('selection_validation', 'forbidden_group_by')
         if selection.intent=='LIST' and (selection.merchant_phrase or selection.category):
             return finish('CLARIFICATION_REQUIRED',_say(language,'Список пока поддерживает только период и лимит. Для магазина или категории можно запросить итог расходов.','Lists currently support only period and limit. Merchant/category spending is available as a summary.','Las listas admiten período y límite. Puedes consultar totales por comercio o categoría.'))
         warnings=['DEFAULT_CURRENT_MONTH_TO_DATE'] if default_period else []
@@ -428,10 +478,10 @@ class ExpenseAssistant:
         try:
             for period in (selection.first_period,selection.second_period):
                 if period is None:continue
-                if not (default_period and period is selection.first_period) and not _bound(period.phrase,source_text):return finish('INVALID_MODEL_OUTPUT')
+                if not (default_period and period is selection.first_period) and not _bound(period.phrase,source_text):return invalid('period_validation', 'period_source_binding')
                 if period.kind == 'LAST_MONTH' and period.phrase.casefold() == 'в прошлом':
                     if not (resolved_month_ellipsis and period is selection.first_period):
-                        if selection.intent != 'COMPARE' or not re.search(r'этом месяце.{0,20}чем в прошлом',text,re.I):return finish('INVALID_MODEL_OUTPUT')
+                        if selection.intent != 'COMPARE' or not re.search(r'этом месяце.{0,20}чем в прошлом',text,re.I):return invalid('period_validation', 'unconfirmed_short_last_month')
                 # Only context-validated backend ellipsis gets a canonical calendar phrase.
                 phrase = ({'THIS_MONTH': 'в этом месяце', 'LAST_MONTH': 'в прошлом месяце'}[period.kind]
                           if resolved_month_ellipsis and period is selection.first_period else period.phrase)
@@ -449,12 +499,16 @@ class ExpenseAssistant:
         except EvidenceReadError:
             return finish('TOOL_ERROR','Не удалось прочитать данные. Попробуйте сузить период.')
         if item_mode:
+            item_stage, item_reason = 'item_snapshot', 'invalid_snapshot'
             try:
                 pairs,total,persisted=self.dispatcher.calculations._reader.item_calculation_snapshot(*periods[0],merchant=merchant)
+                item_stage, item_reason = 'item_relevance', 'invalid_relevance_result'
                 selected=select_items(selection.item_phrase,pairs,self.provider)
                 period={'date_from':periods[0][0],'date_to_exclusive':periods[0][1]}
+                item_stage, item_reason = 'item_calculation', 'invalid_calculation'
                 result=calculate_items(selection.item_phrase,selection.intent,pairs,selected,period=period,
                                        expense_count=total,persisted_count=persisted,merchant=merchant)
+                item_stage, item_reason = 'item_render', 'invalid_render'
                 answer=render_items(result,_period_label(selection.first_period,period,'ru'),lambda t,**kw:_money(t,'ru',**kw))
                 if len(answer.encode())>8192:raise EvidenceReadError('output_limit_exceeded')
                 return finish('ANSWERED',answer,tool='receipt_items',tool_calls=1,data=result,
@@ -463,8 +517,9 @@ class ExpenseAssistant:
                 return finish('PROVIDER_UNAVAILABLE','Ассистент временно недоступен. Попробуйте позже.')
             except EvidenceReadError:
                 return finish('TOOL_ERROR','Сузьте период: не удалось безопасно прочитать все позиции.')
-            except (ValueError,TypeError):
-                return finish('INVALID_MODEL_OUTPUT','Не удалось безопасно сопоставить товары. Уточните запрос.')
+            except (ValueError,TypeError) as exc:
+                return invalid(item_stage, item_reason,
+                               'Не удалось безопасно сопоставить товары. Уточните запрос.', exc)
         args={'date_from':periods[0][0],'date_to':periods[0][1]}
         if selection.intent!='LIST':args.update(merchant=selection.merchant_phrase,category=selection.category)
         if selection.intent=='COMPARE':
