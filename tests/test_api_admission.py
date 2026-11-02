@@ -161,6 +161,75 @@ def test_prepare_global_cap(api,monkeypatch):
     assert not (api[4]/'users'/'2').exists()
 
 
+def test_prepare_default_user_hourly_quota_and_recovery(api,monkeypatch):
+    assert gate.PREPARE_USER_LIMIT == 30
+    assert gate.PREPARE_WINDOW_SECONDS == 3600
+    clock = [100000.0]
+    monkeypatch.setattr(db.time, 'time', lambda: clock[0])
+    # Isolate admission accounting: no pending receipts or storage writes.
+    for _ in range(30):
+        gate.charge_receipt(1)
+    with pytest.raises(HTTPException) as caught:
+        gate.charge_receipt(1)
+    assert caught.value.status_code == 429
+    assert caught.value.detail == 'Request quota exceeded'
+    assert caught.value.headers == {'Retry-After': '3600'}
+    clock[0] += gate.PREPARE_WINDOW_SECONDS + 1
+    gate.charge_receipt(1)
+
+
+def test_prepare_default_user_daily_quota(api,monkeypatch):
+    assert gate.PREPARE_USER_DAILY_LIMIT == 100
+    clock = [100000.0]
+    monkeypatch.setattr(db.time, 'time', lambda: clock[0])
+    for count in (30, 30, 30, 10):
+        for _ in range(count):
+            gate.charge_receipt(1)
+        clock[0] += gate.PREPARE_WINDOW_SECONDS + 1
+    with pytest.raises(HTTPException) as caught:
+        gate.charge_receipt(1)
+    assert caught.value.status_code == 429
+    assert caught.value.headers == {'Retry-After': '86400'}
+
+
+def test_prepare_default_global_hourly_quota(api,monkeypatch):
+    assert gate.PREPARE_GLOBAL_LIMIT == 100
+    monkeypatch.setattr(db.time, 'time', lambda: 100000.0)
+    for index in range(100):
+        gate.charge_receipt(1 + index % 4)
+    with pytest.raises(HTTPException) as caught:
+        gate.charge_receipt(5)
+    assert caught.value.status_code == 429
+    assert caught.value.headers == {'Retry-After': '3600'}
+
+
+def test_prepare_default_global_daily_quota(api,monkeypatch):
+    assert gate.PREPARE_GLOBAL_DAILY_LIMIT == 300
+    clock = [100000.0]
+    monkeypatch.setattr(db.time, 'time', lambda: clock[0])
+    for batch in range(3):
+        for index in range(100):
+            gate.charge_receipt(1 + batch * 4 + index % 4)
+        clock[0] += gate.PREPARE_WINDOW_SECONDS + 1
+    with pytest.raises(HTTPException) as caught:
+        gate.charge_receipt(13)
+    assert caught.value.status_code == 429
+    assert caught.value.headers == {'Retry-After': '86400'}
+
+
+def test_default_active_pending_cap_still_five(api):
+    assert gate.MAX_ACTIVE_PENDING == 5
+    responses = [prepare(api, index) for index in range(5)]
+    assert all(response.status_code == 201 for response in responses)
+    blocked = prepare(api, 5)
+    assert blocked.status_code == 429
+    assert blocked.json()['detail'] == 'Too many active pending receipts; confirm or cancel first'
+    assert prepare(api, 0).status_code == 409
+    pending_id = responses[0].json()['pending_receipt_id']
+    assert api[0].delete('/receipts/pending/' + pending_id, headers=api[1][1]).status_code == 200
+    assert prepare(api, 5).status_code == 201
+
+
 def test_active_pending_cap_duplicate_and_cancel_recovery(api,monkeypatch):
     monkeypatch.setattr(gate,'MAX_ACTIVE_PENDING',1)
     first=prepare(api);assert first.status_code==201
