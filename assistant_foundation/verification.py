@@ -3,7 +3,7 @@ import re
 from decimal import Decimal, ROUND_HALF_UP
 from assistant_foundation.quantities import parse
 
-VERSION = 'verification-v6-local-frame'
+VERSION = 'verification-v7-package-columns'
 
 
 def _non_product_reason(text):
@@ -92,12 +92,21 @@ def verify(item, extraction, lines, *, normalized_product=None, corrections=None
     # Financial evidence is independent of name/normalization/package verification.
     from assistant_foundation.geometry_columns import evidence
     geometry_rejections = []
-    column_evidence = evidence(item, lines, forbidden_name=lambda name: _non_product_reason(name) or service_kind(name), diagnostics=geometry_rejections)
+    column_evidence = evidence(item, lines, forbidden_name=lambda name: _non_product_reason(name) or service_kind(name), diagnostics=geometry_rejections, allow_partial=True)
     if column_evidence and quantity_is_tax_code(lines,item.source_lines,column_evidence.get('evidence',{}).get('quantity')):
         geometry_rejections.append('aldi_iva_code_not_quantity')
         mark('purchase_quantity',None,False,'aldi_iva_code_not_quantity')
         column_evidence = None
-    financial_columns_ok = (column_evidence and not non_product and not quantity_conflict
+    partial_columns_ok = (column_evidence and column_evidence.get('arithmetic_conflict')
+        and not non_product and not quantity_conflict
+        and set(item.ambiguities) <= {'multiple_amounts_no_column_mapping'})
+    if partial_columns_ok:
+        mark('purchase_quantity',column_evidence['purchase_quantity'],True,column_evidence['reason'])
+        mark('printed_line_total',column_evidence['printed_line_total'],True,'printed_gross_not_net')
+        fields['printed_line_total']['provenance']=column_evidence['evidence']
+        mark('unit_price',None,False,'quantity_price_mismatch')
+        mark('line_total',item.net_amount,False,'quantity_price_mismatch')
+    financial_columns_ok = (column_evidence and not column_evidence.get('arithmetic_conflict') and not non_product and not quantity_conflict
         and not overcount and not excluded_money and not global_adjustment and not item.discount_source_lines
         and set(item.ambiguities) <= {'multiple_amounts_no_column_mapping'}
         and not any('discount' in reason for reason in item.finance_reasons))
@@ -119,7 +128,7 @@ def verify(item, extraction, lines, *, normalized_product=None, corrections=None
         raise ValueError('Package corrections are not supported yet')
     trusted_fields=[target for field,target in [('purchase_quantity','purchase_quantity'),('pack','package'),
                     ('line_total','line_total'),('currency','currency')] if trusted(field)]
-    parsed=parse(name,purchase_quantity=fields['purchase_quantity']['value'],purchase_unit=('units' if financial_columns_ok else item.quantity_unit),
+    parsed=parse(name,purchase_quantity=fields['purchase_quantity']['value'],purchase_unit=('units' if financial_columns_ok or partial_columns_ok else item.quantity_unit),
                  line_total=fields['line_total']['value'],currency=fields['currency']['value'],
                  trusted_fields=trusted_fields,source=VERSION)
     for field,cap,value in [('volume','volume',parsed['total_volume']),('weight','weight',parsed['total_weight'])]:
@@ -167,7 +176,7 @@ def verify(item, extraction, lines, *, normalized_product=None, corrections=None
     parsed['signals']={'confidence':item.confidence,'ambiguities':item.ambiguities,
                        'finance_reasons':item.finance_reasons,'receipt_reconciled':finances.get('net_reconciled'),
                        'receipt_warnings':extraction.warnings,
-                       'financial_columns':column_evidence if financial_columns_ok else None,
+                       'financial_columns':column_evidence if financial_columns_ok or partial_columns_ok else None,
                        'geometry_rejections':geometry_rejections}
     parsed['verification_version']=VERSION
     return parsed

@@ -2,6 +2,7 @@
 import re
 import unicodedata
 from decimal import Decimal, ROUND_HALF_UP
+from receipt_items import _PACKAGE_TOKEN
 
 
 def _label(s):
@@ -16,7 +17,7 @@ def _row(a,b):
     return (min(a['height'],b['height'])>0 and overlap>=.65*min(a['height'],b['height'])
             and abs(_cy(a)-_cy(b))<=.5*max(a['height'],b['height']))
 
-def _evidence(item,lines,*,forbidden_name,diagnostics=None,frame=False):
+def _evidence(item,lines,*,forbidden_name,diagnostics=None,frame=False,allow_partial=False):
     def reject(reason):
         if diagnostics is not None:diagnostics.append(reason)
         return None
@@ -74,7 +75,22 @@ def _evidence(item,lines,*,forbidden_name,diagnostics=None,frame=False):
     others=[b for b in observations if b['source_index']!=anchor['source_index']
             and b['x']<left and any(c.isalpha() for c in b['text']) and _row(anchor,b)]
     if others:return reject('competing_text_on_row')
+    detached_money=[t for t in row if t['source_index'] in ids
+                    and t['source_index']!=anchor['source_index'] and t['x']>=left
+                    and re.fullmatch(r'\d+[.,]\d{2}',t['text'])]
     for t in row:
+        # Only a complete package token owned by the description observation,
+        # wholly before the total column. Never ignore a detached price token.
+        if (t['source_index']==anchor['source_index'] and _PACKAGE_TOKEN.fullmatch(t['text'])
+                and t['x']+t['width']<=split):
+            continue
+        # A one-decimal fragment can remain description DATA only when the
+        # native description ends before two separate printed money tokens.
+        # This grants neither package units nor a repaired monetary value.
+        if (t['source_index']==anchor['source_index'] and re.fullmatch(r'\d+[.,]\d',t['text'])
+                and len(detached_money)==2
+                and anchor['x']+anchor['width']<=min(m['x'] for m in detached_money)):
+            continue
         if t['x']>=left and (any(c.isdigit() for c in t['text']) or t['text'] in ('-', '−')):
             if not re.fullmatch(r'\d+[.,]\d{2}',t['text']):return reject('unreadable_or_signed_financial_column')
     amounts=[]
@@ -112,8 +128,14 @@ def _evidence(item,lines,*,forbidden_name,diagnostics=None,frame=False):
     result=dict(purchase_quantity=q,line_total=total)
     if ps:
         price=Decimal(ps[0]['text'].replace(',','.'))
-        if price<=0 or (q*price).quantize(Decimal('.01'),rounding=ROUND_HALF_UP)!=total:return reject('arithmetic_conflict')
-        result['unit_price']=price
+        if price<=0:return reject('arithmetic_conflict')
+        if (q*price).quantize(Decimal('.01'),rounding=ROUND_HALF_UP)!=total:
+            if not allow_partial:return reject('arithmetic_conflict')
+            # Independent printed fields only: never repair PVP or authorize net.
+            result.pop('line_total')
+            result.update(printed_line_total=total,arithmetic_conflict=True)
+        else:
+            result['unit_price']=price
     elif q!=1:return reject('missing_unit_price_for_multiple_units')
     # A contradicting previously assigned price is never silently repaired.
     if item.amount is not None and item.amount!=total:return reject('existing_amount_conflicts_with_geometry')
@@ -130,13 +152,13 @@ def _evidence(item,lines,*,forbidden_name,diagnostics=None,frame=False):
     return result
 
 
-def evidence(item,lines,*,forbidden_name,diagnostics=None):
+def evidence(item,lines,*,forbidden_name,diagnostics=None,allow_partial=False):
     """Preserve proven Stage6C mappings; retry only with an independently measured frame."""
     original=[]
-    result=_evidence(item,lines,forbidden_name=forbidden_name,diagnostics=original)
+    result=_evidence(item,lines,forbidden_name=forbidden_name,diagnostics=original,allow_partial=allow_partial)
     if result:return result
     retry=[]
-    result=_evidence(item,lines,forbidden_name=forbidden_name,diagnostics=retry,frame=True)
+    result=_evidence(item,lines,forbidden_name=forbidden_name,diagnostics=retry,frame=True,allow_partial=allow_partial)
     if result:
         result['reason']='vision_local_frame_columns'
         return result

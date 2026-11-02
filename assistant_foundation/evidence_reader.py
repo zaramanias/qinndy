@@ -31,6 +31,10 @@ MAX_TEXT = 512
 MAX_OUTPUT_BYTES = 96 * 1024
 _TOKEN = object()
 _VERSIONS = ('receipt-items-storage-v4', 'quantities-v2', 'verification-v6-local-frame')
+_VERSION_CHAINS = frozenset({
+    _VERSIONS,
+    ('receipt-items-storage-v5-native-columns', 'quantities-v2', 'verification-v7-package-columns'),
+})
 
 
 class EvidenceReadError(ValueError):
@@ -438,12 +442,13 @@ class EvidenceReader:
         try:
             histories = [q['parsed'] for q in run['quantities'] if q['ordinal'] == row['ordinal']]
             item = run['items'][row['ordinal']]
-            return (row['extractor_version'] == rr[1] == cr[2] == _VERSIONS[0]
+            return (row['extractor_version'] == rr[1] == cr[2]
                     and all(item[field] == row[field] for field in
                             ('quantity','quantity_unit','gross_amount','discount_amount','net_amount'))
                     and len(histories) == 1 and encode(histories[0]) == encode(parsed)
-                    and row['quantity_parser_version'] == parsed.get('parser_version') == _VERSIONS[1]
-                    and parsed.get('verification_version') == _VERSIONS[2])
+                    and row['quantity_parser_version'] == parsed.get('parser_version')
+                    and (row['extractor_version'], row['quantity_parser_version'],
+                         parsed.get('verification_version')) in _VERSION_CHAINS)
         except (KeyError, IndexError, TypeError, ValueError):
             return False
 

@@ -67,6 +67,17 @@ def _decimal(text):
 
 
 _MONEY = r'-?(?:\d{1,3}(?:[. ,\u00a0]\d{3})+|\d+)[.,]\d{2}'
+# Attached unit suffix only. This classifies a token, never infers purchases/prices.
+_PACKAGE_TOKEN = re.compile(r'\d+(?:[.,]\d+)?(?:kg|g|ml|cl|l|uds?)', re.I)
+
+
+def _has_unassigned_money(text):
+    packages = [m.span() for m in re.finditer(
+        r'(?<![\w.,])' + _PACKAGE_TOKEN.pattern + r'(?![\w.,/])', text, re.I)]
+    return any(not any(a <= m.start() and m.end() <= b for a, b in packages)
+               for m in re.finditer(_MONEY, text))
+
+
 _PRICE = re.compile(rf'(?<![\w.,])({_MONEY})\s*(?:€|EUR)?\s*(?:[A-C]|8)?\s*$', re.I)
 _END = re.compile(r'^(?:e\*\s*)?(?:total\b|subtotal\b|tot\b|forma de pago|efectivo|cambio|entrega|tarjeta|visa\b|mastercard\b|tpv\b|contactless\b|iva\b|base imponible|base cuota|detalle.*impuesto|importe a (?:abonar|abunar))')
 _HEADER = re.compile(r'^(?:descripcion\b|articulos\b|cant(?:idad)?\.?\s+articulo\b)')
@@ -215,7 +226,7 @@ def extract_receipt_items(lines, total=None) -> ItemExtraction:
             if quantity * _decimal(inline_quantity[2]) != amount:
                 reasons.append('quantity_price_mismatch')
             name = name[:inline_quantity.start()].strip()
-        if re.search(_MONEY, name):
+        if _has_unassigned_money(name):
             emit([index], name or None, None, reasons=['multiple_amounts_no_column_mapping'])
             in_table = True
             continue

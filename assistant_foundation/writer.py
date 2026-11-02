@@ -9,7 +9,7 @@ from item_classifier import classify_item
 from assistant_foundation.service import alias_key
 
 LOG = logging.getLogger(__name__)
-VERSION = 'receipt-items-storage-v4'
+VERSION = 'receipt-items-storage-v5-native-columns'
 
 
 def enabled(conn):
@@ -83,7 +83,7 @@ def _save(conn, user_id, expense_id, source, total, *, version=VERSION, reproces
         if quantities_enabled:
             from assistant_foundation.quantities import VERSION as quantity_version
             from assistant_foundation.verification import verify
-            parsed = verify(item, result, source['lines'], normalized_product=alias[0] if alias else None)
+            parsed = verify(item, result, lines, normalized_product=alias[0] if alias else None)
             # Persist original verification only; concept overlay is never SQL identity.
             quantity_history.append({'ordinal':ordinal,'parsed':parsed})
             conn.execute('INSERT INTO assistant_item_quantities VALUES(?,?,?)',
