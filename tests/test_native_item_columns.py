@@ -184,8 +184,10 @@ def test_writer_preserves_native_geometry_in_verification():
 @pytest.mark.parametrize('writer_version,verification_version,bound', [
     ('receipt-items-storage-v4', 'verification-v6-local-frame', True),
     ('receipt-items-storage-v5-native-columns', 'verification-v7-package-columns', True),
+    ('receipt-items-storage-v6-native-multiline', 'verification-v7-package-columns', True),
     ('receipt-items-storage-v4', 'verification-v7-package-columns', False),
     ('receipt-items-storage-v5-native-columns', 'verification-v6-local-frame', False),
+    ('receipt-items-storage-v6-native-multiline', 'verification-v6-local-frame', False),
 ])
 def test_exact_version_chains_preserve_legacy_and_reject_mixed(
         evidence_db, reader, writer_version, verification_version, bound):

@@ -14,6 +14,8 @@ PARSER_FILES = (
     'category_rules/en.py', 'category_rules/ru.py', 'receipt_items.py',
     'receipt_item_services.py', 'receipt_item_structure.py', 'receipt_item_finance.py',
     'receipt_weight_relationship.py',
+    'assistant_foundation/__init__.py',
+    'assistant_foundation/geometry_columns.py', 'assistant_foundation/geometry_grouping.py',
 )
 # Logo selection calls merchant/category rules, so these also affect preprocessing.
 PREPROCESSING_FILES = (

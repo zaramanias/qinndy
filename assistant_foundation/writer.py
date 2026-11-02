@@ -9,7 +9,7 @@ from item_classifier import classify_item
 from assistant_foundation.service import alias_key
 
 LOG = logging.getLogger(__name__)
-VERSION = 'receipt-items-storage-v5-native-columns'
+VERSION = 'receipt-items-storage-v6-native-multiline'
 
 
 def enabled(conn):

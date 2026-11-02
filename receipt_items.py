@@ -79,8 +79,8 @@ def _has_unassigned_money(text):
 
 
 _PRICE = re.compile(rf'(?<![\w.,])({_MONEY})\s*(?:€|EUR)?\s*(?:[A-C]|8)?\s*$', re.I)
-_END = re.compile(r'^(?:e\*\s*)?(?:total\b|subtotal\b|tot\b|forma de pago|efectivo|cambio|entrega|tarjeta|visa\b|mastercard\b|tpv\b|contactless\b|iva\b|base imponible|base cuota|detalle.*impuesto|importe a (?:abonar|abunar))')
-_HEADER = re.compile(r'^(?:descripcion\b|articulos\b|cant(?:idad)?\.?\s+articulo\b)')
+_END = re.compile(r'^(?:e\*\s*)?(?:total\b|subtotal\b|tot\b|forma de pago|efectivo|cambio|entrega|tarjeta\b|visa\b|mastercard\b|tpv\b|contactless\b|iva\b|base imponible|base cuota|detalle.*impuesto|importe a (?:abonar|abunar))')
+_HEADER = re.compile(r'^(?:descripcion\b|articulos\b|cant(?:idad)?\.?\s+articulo\b|articulo\s+cantidad\s+(?:_?(?:pvp|precio)(?:\s+(?:importe(?:\s+total)?|total))?|importe(?:\s+total)?)\s*$)')
 _SERVICE = re.compile(r'^(?:dpto|.*codig[o0]|.*codi90|cif\b|n[. ]?i[. ]?f\b|es[b0-9]|calle\b|c/|avd|avda|tlf|t1f|tel\b|ticket\b|vendedor\b|soc[i1][o0]|registr|gracias|n[.ºo ]+document|pvp\b|eur\b|euros\b)')
 # A standalone pack-size suffix, not a purchased quantity or arbitrary prose.
 _PACK_SUFFIX = re.compile(r'^[1-9]\d{0,3}\s*hojas$', re.I)
@@ -189,6 +189,20 @@ def extract_receipt_items(lines, total=None) -> ItemExtraction:
             warnings.append(f'line {index}: unreadable_quantity')
             flush_pending()
             continue
+        if (explicit_table and pending and pending[-1] == index - 1 and _ARTICLE.match(text)
+                and all(_ARTICLE.match(source[n].strip()) for n in pending[:-1])):
+            from assistant_foundation.geometry_columns import multiline_detail
+            proof = multiline_detail(lines, index)
+            if proof:
+                description = pending.pop()
+                flush_pending()  # Earlier unresolved coded products retain UNKNOWN amounts.
+                emit([description, index], source[description].strip(), proof['line_total'],
+                     proof['purchase_quantity'], 'units' if proof['purchase_quantity'] is not None else None,
+                     reasons=['possible_wrapped_description'])
+                structural_evidence.append({'reason':'native_multiline_description_detail',
+                                            'source_lines':[description,index], 'evidence':proof})
+                in_table = True
+                continue
         price = _PRICE.search(text)
         if not price:
             # Only immediate, short pack text after an explicit article+price row.

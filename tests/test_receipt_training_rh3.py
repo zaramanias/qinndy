@@ -115,7 +115,12 @@ def test_bundle_identity(tmp_path):
     file=tmp_path/'receipt_parser.py'; file.write_bytes(file.read_bytes()+b'\n# changed\n')
     assert identity.bundle_hash(tmp_path)!=before
     assert {'receipt_parser.py','receipt_items.py','receipt_weight_relationship.py','mobile_ocr.py','ocr_layout.py','receipt_context.py','category_rules/es.py'}<=set(identity.PARSER_FILES)
-    assert not any(name.startswith(('tools/','tests/','diagnostics/','assistant_foundation/','mobile/')) for name in identity.PARSER_FILES)
+    assert not any(name.startswith(('tools/','tests/','diagnostics/','mobile/')) for name in identity.PARSER_FILES)
+    assert {name for name in identity.PARSER_FILES if name.startswith('assistant_foundation/')} == {
+        'assistant_foundation/__init__.py',
+        'assistant_foundation/geometry_columns.py',
+        'assistant_foundation/geometry_grouping.py',
+    }
 
 
 def test_explicit_manifest_import_closure():

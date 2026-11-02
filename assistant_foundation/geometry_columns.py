@@ -164,3 +164,120 @@ def evidence(item,lines,*,forbidden_name,diagnostics=None,allow_partial=False):
         return result
     if diagnostics is not None:diagnostics.extend(retry if retry and retry!=['no_proven_local_frame'] else original)
     return None
+
+
+def multiline_detail(lines, index):
+    """Conservative assembly proof, not VERIFIED financial/quantity authority.
+
+    Only an adjacent description and article-coded numeric row under measured
+    columns. Original spans are retained; missing quantity is never inferred.
+    """
+    from receipt_items import _ARTICLE, _PRICE, _END, _HEADER, _normal
+    from receipt_item_services import service_kind
+    detail = re.compile(r'(?P<code>\d{6,14})\s+(?:(?P<q>[1-9]\d*)\s+)?'
+                        r'(?P<p>\d+[.,]\d{2})\s+(?P<t>\d+[.,]\d{2})')
+    try:
+        g = getattr(lines, 'geometry', None)
+        if (not g or g.get('coordinates') != 'normalized-bottom-left' or g.get('warnings')
+                or index < 1 or index >= len(lines)):
+            return None
+        match = detail.fullmatch(lines[index].strip())
+        description = lines[index - 1].strip()
+        if (not match or not description or not any(c.isalpha() for c in description)
+                or _ARTICLE.match(description) or _PRICE.search(description)
+                or service_kind(description) or _END.search(_normal(description))
+                or _HEADER.search(_normal(description))):
+            return None
+        if index + 1 < len(lines) and detail.fullmatch(lines[index + 1].strip()):
+            return None  # More than one plausible numeric detail.
+        observations = {o['source_index']: o for o in g['observations']}
+        if len(observations) != len(g['observations']):
+            return None
+
+        def tokens(line):
+            result = []
+            for source_index in g['line_sources'][line]:
+                obs = observations[source_index]
+                for token in obs.get('tokens', []):
+                    a, b = token['span']
+                    if obs['raw_text'][a:b] != token['text']:
+                        raise ValueError('native_span_mismatch')
+                    result.append(dict(token, source_index=source_index))
+            return result
+
+        descriptions = [observations[i] for i in g['line_sources'][index - 1]]
+        if len(descriptions) != 1 or descriptions[0]['raw_text'] != description:
+            return None
+        anchor = descriptions[0]
+        row = tokens(index)
+        row.sort(key=lambda t: t['x'])
+        expected = [match['code']] + ([match['q']] if match['q'] else []) + [match['p'], match['t']]
+        if [t['text'] for t in row] != expected:
+            return None
+        code, p, total = row[0], row[-2], row[-1]
+        if not all(_row(code, t) for t in row) or _row(anchor, code):
+            return None
+        gap = _cy(anchor) - _cy(code)
+        if not 0 < gap <= 1.5 * max(anchor['height'], code['height']):
+            return None
+        if abs(anchor['x'] - code['x']) > 2 * max(anchor['height'], code['height']):
+            return None
+        owned = set(g['line_sources'][index - 1] + g['line_sources'][index])
+        if any(sum(refs.count(i) for refs in g['line_sources']) != 1 for i in owned):
+            return None  # A native observation cannot belong to two item blocks.
+        for obs in observations.values():
+            if obs['source_index'] in owned:
+                continue
+            if _row(code, obs):
+                return None
+            if (any(c.isalpha() for c in obs['raw_text'])
+                    and abs(obs['x'] - anchor['x']) <= 2 * max(obs['height'], anchor['height'])
+                    and 0 < _cy(obs) - _cy(code) <= 1.5 * max(obs['height'], code['height'])):
+                return None  # Another plausible description.
+        header = None
+        for n in range(index - 2, -1, -1):
+            if service_kind(lines[n]) in ('total', 'tax', 'payment', 'footer'):
+                break
+            if _HEADER.search(_normal(lines[n])):
+                header = tokens(n)
+                break
+        if header is None:
+            return None
+        desc = [t for t in header if _label(t['text']) == 'articulo']
+        quantity = [t for t in header if _label(t['text']) == 'cantidad']
+        price = [t for t in header if _label(t['text']) in ('pvp', 'precio')]
+        totals = [t for t in header if _label(t['text']) in ('importe', 'total')]
+        if len(totals) == 2:
+            totals.sort(key=lambda t: t['x'])
+            if ([_label(t['text']) for t in totals] != ['importe', 'total']
+                    or totals[0]['source_index'] != totals[1]['source_index']):
+                return None
+        elif len(totals) != 1:
+            return None
+        if len(desc) != 1 or len(quantity) != 1 or len(price) != 1:
+            return None
+        dh, qh, ph, th = desc[0], quantity[0], price[0], totals[-1]
+        if not (all(_row(dh, t) for t in [qh, ph, *totals])
+                and _cy(dh) > _cy(anchor) and _cx(dh) < _cx(qh) < _cx(ph) < _cx(th)):
+            return None
+        left, split = (_cx(qh) + _cx(ph)) / 2, (_cx(ph) + _cx(th)) / 2
+        if not (code['x'] + code['width'] < (_cx(dh) + _cx(qh)) / 2
+                and left <= p['x'] and p['x'] + p['width'] <= split and total['x'] >= split):
+            return None
+        q = Decimal(match['q']) if match['q'] else None
+        unit_price = Decimal(match['p'].replace(',', '.'))
+        line_total = Decimal(match['t'].replace(',', '.'))
+        if unit_price <= 0 or line_total <= 0:
+            return None
+        if q is not None:
+            qt = row[1]
+            if not ((_cx(dh) + _cx(qh)) / 2 < qt['x'] and qt['x'] + qt['width'] < left
+                    and (q * unit_price).quantize(Decimal('.01'), rounding=ROUND_HALF_UP) == line_total):
+                return None
+        return dict(source_lines=[index - 1, index], article_code=match['code'],
+                    purchase_quantity=q, unit_price=unit_price, line_total=line_total,
+                    native={'description_source': anchor['source_index'], 'headers': header,
+                            'article': code, 'quantity': row[1] if q is not None else None,
+                            'unit_price': p, 'total': total})
+    except (KeyError, IndexError, TypeError, ValueError, ArithmeticError):
+        return None
