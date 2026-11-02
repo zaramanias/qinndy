@@ -169,11 +169,13 @@ class HomeSummary extends StatelessWidget {
   final List<Expense> expenses;
   final Map<String, String> labels;
   final VoidCallback onAll;
+  final Widget? afterHero;
   const HomeSummary({
     super.key,
     required this.expenses,
     required this.labels,
     required this.onAll,
+    this.afterHero,
   });
   @override
   Widget build(BuildContext context) {
@@ -267,6 +269,7 @@ class HomeSummary extends StatelessWidget {
             ),
           ),
         ),
+        if (afterHero != null) afterHero!,
         const SizedBox(height: 16),
         HomePanel(
           child: Column(

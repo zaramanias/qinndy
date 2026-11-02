@@ -76,8 +76,65 @@ void main() {
 
         expect(find.text('60,00 EUR'), findsWidgets);
         expect(find.text('•  6 операций в этом месяце'), findsOneWidget);
+        final hero = find.text(
+          'РАСХОДЫ ЗА ${homeMonths[now.month - 1].toUpperCase()}',
+        );
+        final quickHeading = find.text('Быстрые действия');
+        final actions = find.byType(HomeAction);
+        final previousMonth = find.text('ПРОШЛЫЙ МЕСЯЦ');
+        final topCategory = find.text('ТОП КАТЕГОРИЯ ТРАТ');
+        expect(actions, findsNWidgets(2));
+        expect(
+          t.getTopLeft(find.textContaining('Alice')).dy,
+          lessThan(t.getTopLeft(hero).dy),
+        );
+        expect(
+          t.getBottomLeft(hero).dy,
+          lessThan(t.getTopLeft(quickHeading).dy),
+        );
+        expect(
+          t.getBottomLeft(quickHeading).dy,
+          lessThan(t.getTopLeft(actions.first).dy),
+        );
+        expect(t.getTopLeft(actions.first).dy, t.getTopLeft(actions.last).dy);
+        expect(
+          t.getBottomLeft(actions.first).dy,
+          lessThan(t.getTopLeft(previousMonth).dy),
+        );
+        expect(
+          t.getTopLeft(previousMonth).dy,
+          lessThan(t.getTopLeft(topCategory).dy),
+        );
+        if (width >= 393) {
+          // Actions start on the first screen; their unchanged height may still
+          // require a small scroll to reveal the entire cards on shorter views.
+          expect(
+            t.getTopLeft(actions.first).dy,
+            lessThan(t.getTopLeft(find.text('Главная')).dy),
+          );
+          expect(
+            find
+                .descendant(of: actions.first, matching: find.byType(Icon))
+                .hitTestable(),
+            findsOneWidget,
+          );
+          expect(
+            find
+                .descendant(of: actions.last, matching: find.byType(Icon))
+                .hitTestable(),
+            findsOneWidget,
+          );
+        }
         final headerY = t.getTopLeft(find.text('Расходы').first).dy;
         final navY = t.getTopLeft(find.text('Главная')).dy;
+        await t.ensureVisible(actions.last);
+        await t.pumpAndSettle();
+        expect(
+          t.getBottomLeft(actions.last).dy,
+          lessThanOrEqualTo(
+            t.getBottomLeft(find.byKey(const ValueKey('home-scroll'))).dy,
+          ),
+        );
         await t.drag(
           find.byKey(const ValueKey('home-scroll')),
           const Offset(0, -650),

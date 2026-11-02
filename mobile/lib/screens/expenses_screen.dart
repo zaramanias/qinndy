@@ -421,6 +421,46 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
   @override
   Widget build(BuildContext context) {
     final name = widget.user?.name?.trim();
+    final quickActions = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: 26),
+        const Text(
+          'Быстрые действия',
+          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 14),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: HomeAction(
+                title: 'Добавить чек',
+                subtitle: 'Фото или файл',
+                icon: Icons.receipt_long_outlined,
+                onTap: _receipt,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: HomeAction(
+                title: 'Добавить расход',
+                subtitle: 'Вручную',
+                icon: Icons.add,
+                onTap: _canonicalCategories.isEmpty ? null : _add,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+
+        if (_canonicalCategories.isEmpty && !_loading)
+          const Text(
+            'Для добавления расхода загрузите категории кнопкой обновления.',
+            style: TextStyle(color: homeMuted),
+          ),
+      ],
+    );
     final greeting = DateTime.now().hour < 12
         ? 'Доброе утро'
         : DateTime.now().hour < 18
@@ -549,47 +589,10 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                                     expenses: _expenses,
                                     labels: _labels,
                                     onAll: () => _showAll(true),
-                                  ),
-                                const SizedBox(height: 26),
-                                const Text(
-                                  'Быстрые действия',
-                                  style: TextStyle(
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                                const SizedBox(height: 14),
-                                Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Expanded(
-                                      child: HomeAction(
-                                        title: 'Добавить чек',
-                                        subtitle: 'Фото или файл',
-                                        icon: Icons.receipt_long_outlined,
-                                        onTap: _receipt,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 12),
-                                    Expanded(
-                                      child: HomeAction(
-                                        title: 'Добавить расход',
-                                        subtitle: 'Вручную',
-                                        icon: Icons.add,
-                                        onTap: _canonicalCategories.isEmpty
-                                            ? null
-                                            : _add,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 12),
-
-                                if (_canonicalCategories.isEmpty && !_loading)
-                                  const Text(
-                                    'Для добавления расхода загрузите категории кнопкой обновления.',
-                                    style: TextStyle(color: homeMuted),
-                                  ),
+                                    afterHero: quickActions,
+                                  )
+                                else
+                                  quickActions,
                                 const SizedBox(height: 24),
                               ],
                               if (_pending.isNotEmpty) ...[

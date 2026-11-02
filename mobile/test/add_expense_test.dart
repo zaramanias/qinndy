@@ -214,6 +214,7 @@ void main() {
       if (mode == 'success' || mode == 'confirm') {
         expect(find.byType(AddExpenseScreen), findsNothing);
         expect(gets, 2);
+        await reveal(t, find.text('Shop'));
         expect(find.text('Shop'), findsOneWidget);
       }
       if (mode == 'network' || mode == 'cancel') {
