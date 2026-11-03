@@ -3,7 +3,7 @@ import re
 from decimal import Decimal, ROUND_HALF_UP
 from assistant_foundation.quantities import parse
 
-VERSION = 'verification-v7-package-columns'
+VERSION = 'verification-v8-measured-volume'
 
 
 def _non_product_reason(text):
@@ -90,9 +90,12 @@ def verify(item, extraction, lines, *, normalized_product=None, corrections=None
         for key in ('purchase_quantity','line_total'):
             fields[key]['status']='ambiguous'; fields[key]['reason']='quantity_price_mismatch'
     # Financial evidence is independent of name/normalization/package verification.
-    from assistant_foundation.geometry_columns import evidence
+    from assistant_foundation.geometry_columns import evidence, measured_volume
     geometry_rejections = []
-    column_evidence = evidence(item, lines, forbidden_name=lambda name: _non_product_reason(name) or service_kind(name), diagnostics=geometry_rejections, allow_partial=True)
+    measured = measured_volume(item, lines) if not corrections and not non_product else None
+    column_evidence = (None if measured else evidence(item, lines,
+        forbidden_name=lambda name: _non_product_reason(name) or service_kind(name),
+        diagnostics=geometry_rejections, allow_partial=True))
     if column_evidence and quantity_is_tax_code(lines,item.source_lines,column_evidence.get('evidence',{}).get('quantity')):
         geometry_rejections.append('aldi_iva_code_not_quantity')
         mark('purchase_quantity',None,False,'aldi_iva_code_not_quantity')
@@ -126,13 +129,27 @@ def verify(item, extraction, lines, *, normalized_product=None, corrections=None
     # Package edits need their own structured computation contract; reject until implemented.
     if 'pack' in corrections:
         raise ValueError('Package corrections are not supported yet')
+    if measured:
+        # Independently proven measurement/gross do not authorize payable net.
+        mark('purchase_quantity', measured['quantity'], True, 'native_measured_volume')
+        fields['purchase_quantity'].update(unit='l', provenance=measured['provenance'])
+        mark('printed_line_total', measured['gross'], True, 'printed_gross_not_net')
+        fields['printed_line_total']['provenance'] = measured['provenance']
+        mark('line_total', None, False, 'measured_payable_net_not_proven')
+        mark('unit_price', None, False, 'measured_rate_is_not_each_price')
+        mark('quantity_semantics', 'measured_volume', True, 'native_measured_volume')
     trusted_fields=[target for field,target in [('purchase_quantity','purchase_quantity'),('pack','package'),
                     ('line_total','line_total'),('currency','currency')] if trusted(field)]
-    parsed=parse(name,purchase_quantity=fields['purchase_quantity']['value'],purchase_unit=('units' if financial_columns_ok or partial_columns_ok else item.quantity_unit),
+    parsed=parse(name,purchase_quantity=fields['purchase_quantity']['value'],purchase_unit=('l' if measured else 'units' if financial_columns_ok or partial_columns_ok else item.quantity_unit),
                  line_total=fields['line_total']['value'],currency=fields['currency']['value'],
                  trusted_fields=trusted_fields,source=VERSION)
     for field,cap,value in [('volume','volume',parsed['total_volume']),('weight','weight',parsed['total_weight'])]:
         mark(field,value,parsed['eligibility'][cap],'derived_from_verified_inputs' if value is not None else 'insufficient_verified_inputs')
+    if measured:
+        fields['volume']['provenance'] = measured['provenance']
+        fields['unit_price_by_volume'] = dict(value=measured['rate'], unit='EUR/l',
+            status='verified' if measured['rate'] is not None else 'unknown',
+            reason=measured['rate_reason'], provenance=measured['provenance'])
     relationship = getattr(item,'weighted_relationship',None)
     if relationship:
         evidence=relationship['provenance']
@@ -178,5 +195,7 @@ def verify(item, extraction, lines, *, normalized_product=None, corrections=None
                        'receipt_warnings':extraction.warnings,
                        'financial_columns':column_evidence if financial_columns_ok or partial_columns_ok else None,
                        'geometry_rejections':geometry_rejections}
+    if measured:
+        parsed['signals']['measured_columns'] = measured['provenance']
     parsed['verification_version']=VERSION
     return parsed

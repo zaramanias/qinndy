@@ -35,6 +35,7 @@ _VERSION_CHAINS = frozenset({
     _VERSIONS,
     ('receipt-items-storage-v5-native-columns', 'quantities-v2', 'verification-v7-package-columns'),
     ('receipt-items-storage-v6-native-multiline', 'quantities-v2', 'verification-v7-package-columns'),
+    ('receipt-items-storage-v7-measured-volume', 'quantities-v2', 'verification-v8-measured-volume'),
 })
 
 

@@ -2,7 +2,7 @@
 import re
 import unicodedata
 from decimal import Decimal, ROUND_HALF_UP
-from receipt_items import _PACKAGE_TOKEN
+from receipt_items import _PACKAGE_TOKEN, _HEADER, _normal
 
 
 def _label(s):
@@ -16,6 +16,160 @@ def _row(a,b):
     overlap=min(a['y']+a['height'],b['y']+b['height'])-max(a['y'],b['y'])
     return (min(a['height'],b['height'])>0 and overlap>=.65*min(a['height'],b['height'])
             and abs(_cy(a)-_cy(b))<=.5*max(a['height'],b['height']))
+
+
+def measured_volume(item, lines):
+    """Single native table row: labeled liters and printed gross, never inferred units.
+
+    A rate is independent evidence only under an exact EUR/l heading and with
+    cent-rounded arithmetic. Missing/damaged rate labels do not invalidate liters.
+    This deliberately does not assemble wrapped/unlabeled measurement rows.
+    """
+    from math import isfinite
+    from receipt_item_services import service_kind
+    if (item.kind != 'product' or len(item.source_lines) != 1
+            or set(item.ambiguities) - {'multiple_amounts_no_column_mapping', 'inferred_item_section'}
+            or item.quantity is not None or item.weighted_relationship or item.quantity_relationship):
+        return None
+    g = getattr(lines, 'geometry', None)
+    if not g or g.get('coordinates') != 'normalized-bottom-left' or g.get('warnings'):
+        return None
+    try:
+        observations = g['observations']
+        obs = {o['source_index']: o for o in observations}
+        sources = g['line_sources']
+        if len(obs) != len(observations) or len(sources) != len(lines):
+            return None
+        index = item.source_lines[0]
+
+        def native(n):
+            ids = sources[n]
+            if not ids or len(set(ids)) != len(ids):
+                raise ValueError('ambiguous_native_ownership')
+            boxes = sorted((obs[i] for i in ids), key=lambda o: o['x'])
+            if ' '.join(o['raw_text'] for o in boxes) != lines[n].strip():
+                raise ValueError('native_text_mismatch')
+            tokens = []
+            for o in boxes:
+                if sum(row.count(o['source_index']) for row in sources) != 1:
+                    raise ValueError('reused_native_observation')
+                for t in o['tokens']:
+                    a, b = t['span']
+                    if (type(a) is not int or type(b) is not int or not 0 <= a < b <= len(o['raw_text'])
+                            or o['raw_text'][a:b] != t['text']):
+                        raise ValueError('native_span_mismatch')
+                    if (not all(isfinite(t[k]) for k in ('x', 'y', 'width', 'height'))
+                            or min(t['width'], t['height']) <= 0
+                            or t['x'] < o['x'] - .005 or t['y'] < o['y'] - .005
+                            or t['x'] + t['width'] > o['x'] + o['width'] + .005
+                            or t['y'] + t['height'] > o['y'] + o['height'] + .005):
+                        raise ValueError('native_bounds_mismatch')
+                    tokens.append(dict(t, source_index=o['source_index']))
+            if not tokens:
+                raise ValueError('native_tokens_missing')
+            return boxes, tokens
+
+        boxes, tokens = native(index)
+        # A separate literal description block is mandatory, not a number-only row.
+        anchors = [o for o in boxes if any(c.isalpha() for c in o['raw_text'])]
+        if len(anchors) != 1 or service_kind(anchors[0]['raw_text']):
+            return None
+        anchor = anchors[0]
+        if (not all(_row(anchor, o) for o in boxes)
+                or any(o['source_index'] not in sources[index] and _row(anchor, o)
+                       for o in observations)):
+            return None
+        headers = None
+        # Nearest exact measured header, bounded to this local table section.
+        for n in range(index - 1, max(-1, index - 25), -1):
+            if service_kind(lines[n]) in ('total', 'tax', 'payment', 'footer', 'discount'):
+                break
+            if not re.search(r'\blitros?\b', lines[n], re.I):
+                if _HEADER.search(_normal(lines[n])):
+                    break  # A new table cannot inherit the preceding table's dimension.
+                continue
+            _, ht = native(n)
+            descriptions = [t for t in ht if _label(t['text']) in ('producto', 'descripcion', 'articulo')]
+            quantities = [t for t in ht if t['text'].casefold() in ('litro', 'litros')]
+            totals = [t for t in ht if t['text'].casefold() == 'importe']
+            if len(descriptions) != 1 or len(quantities) != 1 or len(totals) != 1:
+                return None
+            desc, qh, th = descriptions[0], quantities[0], totals[0]
+            if (not all(_row(desc, t) for t in ht) or _cy(desc) <= _cy(anchor)
+                    or not _cx(desc) < _cx(qh) < _cx(th)
+                    or any(o['source_index'] not in sources[n] and _row(desc, o)
+                           for o in observations)):
+                return None
+            headers = (n, ht, desc, qh, th)
+            break
+        if headers is None:
+            return None
+        n, ht, desc, qh, th = headers
+        ordered = sorted(ht, key=_cx)
+        if (not 3 <= len(ordered) <= 4 or ordered[0] != desc or ordered[-1] != th
+                or any(a['x'] + a['width'] >= b['x'] for a, b in zip(ordered, ordered[1:]))):
+            return None
+        # Detached numeric tokens crossing numeric-column ownership boundaries
+        # must not disappear from the wholly-contained candidate lists below.
+        # A token wholly within a separate unknown column remains permissible.
+        boundaries = [(_cx(a) + _cx(b))/2 for a, b in zip(ordered[1:], ordered[2:])]
+        if any(t['source_index'] != anchor['source_index']
+               and re.fullmatch(r'[+-]?\d+(?:[.,]\d+)?', t['text'])
+               and any(t['x'] < boundary < t['x'] + t['width'] for boundary in boundaries)
+               for t in tokens):
+            return None
+
+        def column(h, grammar):
+            position = ordered.index(h)
+            left = (_cx(ordered[position-1]) + _cx(h))/2 if position else 0
+            right = (_cx(h) + _cx(ordered[position+1]))/2 if position+1 < len(ordered) else 1
+            candidates = [t for t in tokens if t['x'] >= left and t['x'] + t['width'] <= right]
+            if len(candidates) > 1:
+                raise ValueError('competing_column_values')
+            if not candidates:
+                return None
+            t = candidates[0]
+            if t['source_index'] == anchor['source_index'] or not re.fullmatch(grammar, t['text']):
+                raise ValueError('invalid_column_value')
+            return t
+
+        left = (_cx(desc) + _cx(ordered[1]))/2
+        if anchor['x'] + anchor['width'] >= left:
+            return None
+        qt = column(qh, r'\d{1,6}(?:[.,]\d{1,3})?')
+        gt = column(th, r'\d{1,6}[.,]\d{2}')
+        if qt is None or gt is None:
+            return None
+        q, gross = (Decimal(t['text'].replace(',', '.')) for t in (qt, gt))
+        if min(q, gross) <= 0 or (item.amount is not None and item.amount != gross):
+            return None
+        rates = [t for t in ht if t['text'].casefold() in ('€/l', 'eur/l')]
+        if len(rates) > 1:
+            return None
+        rt = column(rates[0], r'\d{1,6}[.,]\d{2,3}') if rates else None
+        # Native spans use Python's half-open slicing convention. Independent
+        # fields may share an observation, but never any of its printed characters.
+        assigned = [qt, gt] + ([rt] if rt is not None else [])
+        for i, a in enumerate(assigned):
+            for b in assigned[i + 1:]:
+                if (a['source_index'] == b['source_index']
+                        and max(a['span'][0], b['span'][0]) < min(a['span'][1], b['span'][1])):
+                    return None
+        rate = Decimal(rt['text'].replace(',', '.')) if rt else None
+        arithmetic = (rate is not None and rate > 0
+                      and (q * rate).quantize(Decimal('.01'), rounding=ROUND_HALF_UP) == gross)
+
+        def ref(t):
+            return {k: t[k] for k in ('source_index', 'span', 'text', 'x', 'y', 'width', 'height')}
+        return dict(quantity=q, unit='l', gross=gross, rate=rate if arithmetic else None,
+                    rate_reason=('printed_volume_rate' if arithmetic else 'measured_rate_arithmetic_conflict'
+                                 if rate is not None else 'measured_rate_not_proven'),
+                    provenance=dict(source_lines=[n, index], description_source=anchor['source_index'],
+                                    quantity=ref(qt), total=ref(gt), quantity_header=ref(qh), total_header=ref(th),
+                                    rate=ref(rt) if rt else None, rate_header=ref(rates[0]) if rates else None,
+                                    rounding='ROUND_HALF_UP', arithmetic_validated=arithmetic))
+    except (KeyError, IndexError, TypeError, ValueError):
+        return None
 
 def _evidence(item,lines,*,forbidden_name,diagnostics=None,frame=False,allow_partial=False):
     def reject(reason):
