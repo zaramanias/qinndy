@@ -438,4 +438,3 @@ def test_new_verification_with_old_writer_is_unbound(evidence_db, reader, legacy
         c.execute('UPDATE assistant_receipt_items SET extractor_version=? WHERE expense_id=1', (legacy_writer,))
         c.execute('UPDATE assistant_receipt_coverage SET extractor_version=? WHERE expense_id=1', (legacy_writer,))
     assert reader.list_items(1).rows[0].provenance.integrity == 'UNBOUND'
-
