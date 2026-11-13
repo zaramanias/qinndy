@@ -3,7 +3,37 @@ import re
 from decimal import Decimal, ROUND_HALF_UP
 from assistant_foundation.quantities import parse
 
-VERSION = 'verification-v8-measured-volume'
+VERSION = 'verification-v9-native-unit-table'
+
+
+def _compatible_unit_legacy(table, legacy):
+    """Compose only the same already validated native fields/current header."""
+    if not table or not legacy or not table['description_known']:
+        return False
+    proof, old = table['provenance'], legacy['evidence']
+    def same(a, b):
+        if a is None or b is None:
+            return a is b
+        if not isinstance(a, dict) or not isinstance(b, dict):
+            return False
+        ab, bb = a.get('bbox', a), b.get('bbox', b)
+        return (isinstance(ab, dict) and isinstance(bb, dict)
+            and all(a.get(k) == b.get(k) for k in ('source_index', 'span', 'text'))
+            and all(k in ab and k in bb and ab[k] == bb[k] for k in ('x','y','width','height')))
+    shared = table['shared_financial_fields']
+    gross = shared.get('gross', {}).get('value', table['gross'])
+    price = shared.get('unit_price', {}).get('value', table['unit_price'])
+    headers = [proof['description_header'], *proof['headers'][1:]]
+    return (old['anchor_source'] == proof['anchor_source']
+        and len(old['headers']) == len(headers)
+        and all(same(a, b) for a, b in zip(old['headers'], headers))
+        and table['quantity'] is not None and legacy['purchase_quantity'] == table['quantity']
+        and same(old['quantity'], proof['quantity'])
+        and gross is not None and legacy.get('printed_line_total', legacy.get('line_total')) == gross
+        and same(old['total'], shared.get('gross', {}).get('evidence', proof['total']))
+        and same(old.get('unit_price'), shared.get('unit_price', {}).get('evidence', proof['unit_price']))
+        and bool(legacy.get('arithmetic_conflict')) == table['arithmetic_conflict']
+        and (table['arithmetic_conflict'] or legacy.get('unit_price') == price))
 
 
 def _non_product_reason(text):
@@ -90,12 +120,24 @@ def verify(item, extraction, lines, *, normalized_product=None, corrections=None
         for key in ('purchase_quantity','line_total'):
             fields[key]['status']='ambiguous'; fields[key]['reason']='quantity_price_mismatch'
     # Financial evidence is independent of name/normalization/package verification.
-    from assistant_foundation.geometry_columns import evidence, measured_volume
+    from assistant_foundation.geometry_columns import evidence, measured_volume, unit_table_header, native_unit_columns
     geometry_rejections = []
+    table_header = unit_table_header(lines, min(item.source_lines)) if item.source_lines else None
+    table_proof = (native_unit_columns(item, lines, table_header)
+                   if table_header is not None and not corrections and not non_product else None)
     measured = measured_volume(item, lines) if not corrections and not non_product else None
-    column_evidence = (None if measured else evidence(item, lines,
+    column_evidence = (None if measured or table_header is not None else evidence(item, lines,
         forbidden_name=lambda name: _non_product_reason(name) or service_kind(name),
         diagnostics=geometry_rejections, allow_partial=True))
+    unit_legacy = False
+    # None is a failed safety gate, never a reason to try legacy. Only a successful
+    # proof with explicitly validated shared fields permits representation fallback.
+    if table_proof and table_proof['shared_financial_fields'] and not measured:
+        candidate = evidence(item, lines,
+            forbidden_name=lambda name: _non_product_reason(name) or service_kind(name),
+            diagnostics=geometry_rejections, allow_partial=True, validated_unit_table=True)
+        if _compatible_unit_legacy(table_proof, candidate):
+            column_evidence, unit_legacy = candidate, True
     if column_evidence and quantity_is_tax_code(lines,item.source_lines,column_evidence.get('evidence',{}).get('quantity')):
         geometry_rejections.append('aldi_iva_code_not_quantity')
         mark('purchase_quantity',None,False,'aldi_iva_code_not_quantity')
@@ -129,6 +171,36 @@ def verify(item, extraction, lines, *, normalized_product=None, corrections=None
     # Package edits need their own structured computation contract; reject until implemented.
     if 'pack' in corrections:
         raise ValueError('Package corrections are not supported yet')
+    if table_header is not None and not corrections:
+        proof = table_proof or {}
+        for key, value in [('purchase_quantity', proof.get('quantity')),
+                           ('unit_price', proof.get('unit_price')),
+                           ('printed_line_total', proof.get('gross'))]:
+            if value is None and unit_legacy:
+                if key == 'unit_price' and financial_columns_ok and key in column_evidence:
+                    fields[key]['provenance'] = column_evidence['evidence']
+                    continue
+                if key == 'printed_line_total' and (financial_columns_ok or partial_columns_ok):
+                    mark(key, column_evidence.get('printed_line_total', column_evidence.get('line_total')),
+                         True, 'legacy_native_printed_gross')
+                    fields[key]['provenance'] = column_evidence['evidence']
+                    continue
+            mark(key, value, value is not None, 'native_unit_table' if value is not None else 'native_unit_field_not_proven')
+            if table_proof:
+                fields[key]['provenance'] = table_proof['provenance']
+        # Preserve independently established net only when the actual gross column
+        # agrees. A lone printed price must never become a payable line amount.
+        if unit_legacy and financial_columns_ok:
+            fields['line_total']['provenance'] = column_evidence['evidence']
+        elif (not table_proof or proof['gross'] is None or proof['arithmetic_conflict']
+                or not proof['description_known'] or item.net_amount != proof['gross']):
+            mark('line_total', None, False, 'native_unit_payable_net_not_proven')
+        if not table_proof or not proof['description_known']:
+            mark('name', item.name, False, 'unrecognized_description_header')
+            for key in ('pack', 'normalized_product'):
+                mark(key, fields[key]['value'], False, 'native_description_not_proven')
+        if proof.get('quantity') is not None:
+            mark('quantity_semantics', 'purchase_line_units', True, 'native_unit_table')
     if measured:
         # Independently proven measurement/gross do not authorize payable net.
         mark('purchase_quantity', measured['quantity'], True, 'native_measured_volume')
@@ -140,7 +212,7 @@ def verify(item, extraction, lines, *, normalized_product=None, corrections=None
         mark('quantity_semantics', 'measured_volume', True, 'native_measured_volume')
     trusted_fields=[target for field,target in [('purchase_quantity','purchase_quantity'),('pack','package'),
                     ('line_total','line_total'),('currency','currency')] if trusted(field)]
-    parsed=parse(name,purchase_quantity=fields['purchase_quantity']['value'],purchase_unit=('l' if measured else 'units' if financial_columns_ok or partial_columns_ok else item.quantity_unit),
+    parsed=parse(name,purchase_quantity=fields['purchase_quantity']['value'],purchase_unit=('l' if measured else 'units' if table_header is not None or financial_columns_ok or partial_columns_ok else item.quantity_unit),
                  line_total=fields['line_total']['value'],currency=fields['currency']['value'],
                  trusted_fields=trusted_fields,source=VERSION)
     for field,cap,value in [('volume','volume',parsed['total_volume']),('weight','weight',parsed['total_weight'])]:
@@ -189,6 +261,8 @@ def verify(item, extraction, lines, *, normalized_product=None, corrections=None
     parsed['eligibility']['search']=trusted('name')
     if financial_columns_ok and 'unit_price' in column_evidence:
         parsed['unit_price']=fields['unit_price']['value']
+    if table_header is not None and not corrections:
+        parsed['unit_price'] = fields['unit_price']['value']  # Printed, never gross / quantity.
     parsed['verification']=fields
     parsed['signals']={'confidence':item.confidence,'ambiguities':item.ambiguities,
                        'finance_reasons':item.finance_reasons,'receipt_reconciled':finances.get('net_reconciled'),
@@ -197,5 +271,7 @@ def verify(item, extraction, lines, *, normalized_product=None, corrections=None
                        'geometry_rejections':geometry_rejections}
     if measured:
         parsed['signals']['measured_columns'] = measured['provenance']
+    if table_proof:
+        parsed['signals']['native_unit_columns'] = table_proof['provenance']
     parsed['verification_version']=VERSION
     return parsed

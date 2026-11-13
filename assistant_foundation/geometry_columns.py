@@ -171,7 +171,175 @@ def measured_volume(item, lines):
     except (KeyError, IndexError, TypeError, ValueError):
         return None
 
-def _evidence(item,lines,*,forbidden_name,diagnostics=None,frame=False,allow_partial=False):
+def unit_table_header(lines, index):
+    """Nearest live unit-table section, including when its native proof is invalid."""
+    from receipt_items import _UNIT_TABLE_HEADER, _END
+    from receipt_item_services import service_kind
+    for n in range(index - 1, -1, -1):
+        text = _normal(lines[n].strip())
+        if _UNIT_TABLE_HEADER.fullmatch(text):
+            return n
+        if _HEADER.search(text) or _END.search(text) or service_kind(lines[n]) in (
+                'total', 'tax', 'payment', 'footer', 'discount'):
+            break
+    return None
+
+
+def native_unit_columns(item, lines, header):
+    """Independent printed pcs/price/gross fields; never arithmetic reconstruction.
+
+    Header text admits a candidate table; only native token ownership authorizes
+    fields. Description header semantics may be unknown without repairing text.
+    """
+    from math import isfinite
+    from receipt_items import _END
+    from receipt_item_services import service_kind
+    from assistant_foundation.geometry_grouping import measured_columns
+    if (item.kind != 'product' or len(item.source_lines) != 1 or item.weighted_relationship
+            or item.quantity_relationship or set(item.ambiguities) - {'multiple_amounts_no_column_mapping', 'missing_amount'}):
+        return None
+    g = getattr(lines, 'geometry', None)
+    if not g or g.get('coordinates') != 'normalized-bottom-left' or g.get('warnings'):
+        return None
+    try:
+        observations = g['observations']
+        obs = {o['source_index']: o for o in observations}
+        sources = g['line_sources']
+        index = item.source_lines[0]
+        if len(obs) != len(observations) or len(sources) != len(lines) or not 0 <= header < index:
+            return None
+
+        def native(n):
+            ids = sources[n]
+            if not ids or len(ids) != len(set(ids)):
+                raise ValueError('ambiguous_native_sources')
+            boxes = sorted((obs[i] for i in ids), key=lambda o: o['x'])
+            if ' '.join(o['raw_text'] for o in boxes) != lines[n].strip():
+                raise ValueError('source_text_mismatch')
+            tokens = []
+            for o in boxes:
+                if sum(row.count(o['source_index']) for row in sources) != 1:
+                    raise ValueError('reused_native_observation')
+                for t in o['tokens']:
+                    a, b = t['span']
+                    if (type(a) is not int or type(b) is not int or not 0 <= a < b <= len(o['raw_text'])
+                            or o['raw_text'][a:b] != t['text']
+                            or not all(isfinite(t[k]) for k in ('x', 'y', 'width', 'height'))
+                            or min(t['width'], t['height']) <= 0
+                            or t['x'] < o['x'] - .005 or t['y'] < o['y'] - .005
+                            or t['x'] + t['width'] > o['x'] + o['width'] + .005
+                            or t['y'] + t['height'] > o['y'] + o['height'] + .005):
+                        raise ValueError('invalid_native_token')
+                    tokens.append(dict(t, source_index=o['source_index']))
+            return boxes, tokens
+
+        _, ht = native(header)
+        qhs = [t for t in ht if _label(t['text']) in ('unid', 'cant', 'cantidad')]
+        phs = [t for t in ht if _label(t['text']) in ('precio', 'pvp')]
+        ghs = [t for t in ht if _label(t['text']) in ('importe', 'total')]
+        if len(qhs) != 1 or len(phs) != 1 or len(ghs) != 1:
+            return None
+        qh, ph, gh = qhs[0], phs[0], ghs[0]
+        ordered_header = sorted(ht, key=_cx)
+        if (not _cx(qh) < _cx(ph) < _cx(gh)
+                or not all(_row(a, b) for a, b in zip(ordered_header, ordered_header[1:]))
+                or max(_cy(t) for t in ht) - min(_cy(t) for t in ht) > max(t['height'] for t in ht)):
+            return None
+        middle = [t for t in ht if _cx(qh) < _cx(t) < _cx(ph)]
+        if len(middle) > 1 or any(o['source_index'] not in sources[header] and _row(qh, o) for o in observations):
+            return None
+        dh = middle[0] if middle else qh  # Spatial band only; unknown label grants no name authority.
+        description_known = bool(middle and _label(dh['text']) in ('descripcion', 'articulo'))
+        boxes, tokens = native(index)
+        anchors = [o for o in boxes if any(c.isalpha() for c in o['raw_text'])]
+        if len(anchors) != 1 or service_kind(anchors[0]['raw_text']):
+            return None
+        anchor = anchors[0]
+        if (not all(_row(anchor, o) for o in boxes) or _cy(qh) <= _cy(anchor)
+                or any(o['source_index'] not in sources[index] and _row(anchor, o) for o in observations)):
+            return None
+        # Financial-band support must come only from this table, never a later section.
+        end = len(lines)
+        for n in range(header + 1, len(lines)):
+            if (_HEADER.search(_normal(lines[n])) or _END.search(_normal(lines[n]))
+                    or service_kind(lines[n]) in ('total', 'tax', 'payment', 'footer', 'discount')):
+                end = n
+                break
+        if index >= end:
+            return None
+        section_ids = {i for row in sources[header:end] for i in row}
+        section = [o for o in observations if o['source_index'] in section_ids]
+        left = (_cx(dh) + _cx(ph))/2
+        frame = measured_columns(section, dh, ph, gh, left, _row)
+        split = frame['split'] if frame else (_cx(ph) + _cx(gh))/2
+        qright = (_cx(qh) + _cx(dh))/2 if middle else qh['x'] + qh['width']
+        if anchor['x'] >= left:
+            return None
+        # Adjacent semantic bands: quantity | description | price | gross.
+        # Inspect every native numeric token before candidate filtering, including
+        # numbers in the description observation. Edge contact is not straddling.
+        boundaries = (qright, left, split)
+
+        if any(re.fullmatch(r'[+-]?\d+(?:[.,]\d+)?', t['text'])
+               and any(t['x'] < boundary < t['x'] + t['width'] for boundary in boundaries)
+               for t in tokens):
+            return None
+        qs = [t for t in tokens if t['x'] + t['width'] <= qright and re.search(r'\d', t['text'])]
+        ps = [t for t in tokens if left <= t['x'] and t['x'] + t['width'] <= split]
+        gs = [t for t in tokens if t['x'] >= split]
+        if any(len(c) > 1 for c in (qs, ps, gs)):
+            return None
+        description = [t for t in tokens if t['source_index'] == anchor['source_index']
+                       and t not in ps + gs]
+        description_right = (max((d['x'] + d['width'] for d in description), default=anchor['x'])
+                             if any(t['source_index'] == anchor['source_index'] for t in ps + gs)
+                             else anchor['x'] + anchor['width'])
+        if any(description_right > t['x'] for t in ps + gs):
+            return None  # Description geometry must not intrude into assigned financial tokens.
+        qt = qs[0] if qs and re.fullmatch(r'[1-9]\d{0,3}', qs[0]['text']) else None
+        if qt:
+            following = sorted((t for t in tokens if t['source_index'] == qt['source_index']
+                                and t['span'][0] >= qt['span'][1]), key=lambda t: t['span'][0])
+            if following and _label(following[0]['text']) in ('g', 'gr', 'kg', 'l', 'ml', 'cl'):
+                qt = None  # A description/package measurement is not a purchase count.
+        pt = ps[0] if ps and re.fullmatch(r'\d{1,6}[.,]\d{2}', ps[0]['text']) else None
+        gt = gs[0] if gs and re.fullmatch(r'\d{1,6}[.,]\d{2}', gs[0]['text']) else None
+        assigned = [t for t in (qt, pt, gt) if t is not None]
+        # Each entry produced by native() is one distinct source token record.
+        # Exclude only that very record, never another equal-looking dictionary.
+        for a in assigned:
+            for b in tokens:
+                if (b is not a and a['source_index'] == b['source_index']
+                        and max(a['span'][0], b['span'][0]) < min(a['span'][1], b['span'][1])):
+                    return None
+        number = lambda t: Decimal(t['text'].replace(',', '.')) if t else None
+        q, price, gross = map(number, (qt, pt, gt))
+        if any(v is not None and v <= 0 for v in (q, price, gross)):
+            return None
+        conflict = (all(v is not None for v in (q, price, gross))
+                    and (q * price).quantize(Decimal('.01'), rounding=ROUND_HALF_UP) != gross)
+        if item.amount is not None and gross is not None and item.amount != gross:
+            return None
+        ref = lambda t: ({k: t[k] for k in ('source_index', 'span', 'text', 'x', 'y', 'width', 'height')} if t else None)
+        shared = {key: dict(value=value, evidence=ref(token))
+                  for key, value, token in [('unit_price', price, pt), ('gross', gross, gt)]
+                  if token is not None and token['source_index'] == anchor['source_index']}
+        return dict(quantity=q, unit_price=None if conflict or 'unit_price' in shared else price,
+                    gross=None if 'gross' in shared else gross, shared_financial_fields=shared,
+                    arithmetic_conflict=conflict, description_known=description_known,
+                    provenance=dict(source_lines=[header, index], quantity=ref(qt),
+                                    unit_price=None if 'unit_price' in shared else ref(pt),
+                                    total=None if 'gross' in shared else ref(gt),
+                                    headers=[ref(qh), ref(ph), ref(gh)], description_header=ref(middle[0]) if middle else None,
+                                    description_header_known=description_known, anchor_source=anchor['source_index'],
+                                    financial_bands=frame, rounding='ROUND_HALF_UP'))
+    except (KeyError, IndexError, TypeError, ValueError, ArithmeticError):
+        return None
+
+
+def _evidence(item,lines,*,forbidden_name,diagnostics=None,frame=False,allow_partial=False,
+              validated_unit_table=False):
+    from receipt_items import _UNIT_TABLE_HEADER
     def reject(reason):
         if diagnostics is not None:diagnostics.append(reason)
         return None
@@ -203,6 +371,9 @@ def _evidence(item,lines,*,forbidden_name,diagnostics=None,frame=False,allow_par
     headers=[]
     for desc in tokens:
         if _label(desc['text']) not in ('descripcion','articulo','articulos') or _cy(desc)<=_cy(anchor):continue
+        if not validated_unit_table and any(desc['source_index'] in ids and _UNIT_TABLE_HEADER.fullmatch(_normal(lines[n]))
+               for n, ids in enumerate(sources)):
+            continue  # This family has its own section/partial-field ownership proof.
         band=[t for t in tokens if _row(desc,t)]
         prices=[t for t in band if _label(t['text']) in ('pvp','precio','unit')]
         totals=[t for t in band if _label(t['text']) in ('importe','euros','total','imp')]
@@ -296,23 +467,32 @@ def _evidence(item,lines,*,forbidden_name,diagnostics=None,frame=False,allow_par
     # Prevent accidental authorization of known detached-price/service conflicts.
     if any(forbidden_name(t['text']) for t in row if any(c.isalpha() for c in t['text'])):return reject('service_token_on_row')
     def ref(t):
-        original=next(x for x in raw_observations[t['source_index']]['tokens'] if x['span']==t['span'])
+        matches=[x for x in raw_observations[t['source_index']]['tokens'] if x['span']==t['span']]
+        if len(matches)!=1 or matches[0]['text']!=t['text']:
+            return None
+        original=matches[0]
         return dict(source_index=t['source_index'],span=t['span'],text=t['text'],
                     bbox={k:original[k] for k in ('x','y','width','height')})
+    refs=[ref(t) for t in (desc,ph,th,qs[0],ts[0],*ps)]
+    if any(r is None for r in refs):
+        return reject('ambiguous_native_reference')
     result.update(reason='vision_geometry_columns',source_lines=item.source_lines,
-        evidence={'anchor_source':anchor['source_index'],'headers':[ref(desc),ref(ph),ref(th)],
-                  'quantity':ref(qs[0]),'total':ref(ts[0]),'unit_price':ref(ps[0]) if ps else None,
+        evidence={'anchor_source':anchor['source_index'],'headers':refs[:3],
+                  'quantity':refs[3],'total':refs[4],'unit_price':refs[5] if ps else None,
                   'local_orientation':orientation,'measured_columns':column_frame})
     return result
 
 
-def evidence(item,lines,*,forbidden_name,diagnostics=None,allow_partial=False):
+def evidence(item,lines,*,forbidden_name,diagnostics=None,allow_partial=False,
+             validated_unit_table=False):
     """Preserve proven Stage6C mappings; retry only with an independently measured frame."""
     original=[]
-    result=_evidence(item,lines,forbidden_name=forbidden_name,diagnostics=original,allow_partial=allow_partial)
+    result=_evidence(item,lines,forbidden_name=forbidden_name,diagnostics=original,allow_partial=allow_partial,
+                     validated_unit_table=validated_unit_table)
     if result:return result
     retry=[]
-    result=_evidence(item,lines,forbidden_name=forbidden_name,diagnostics=retry,frame=True,allow_partial=allow_partial)
+    result=_evidence(item,lines,forbidden_name=forbidden_name,diagnostics=retry,frame=True,allow_partial=allow_partial,
+                     validated_unit_table=validated_unit_table)
     if result:
         result['reason']='vision_local_frame_columns'
         return result

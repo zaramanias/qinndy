@@ -80,7 +80,10 @@ def _has_unassigned_money(text):
 
 _PRICE = re.compile(rf'(?<![\w.,])({_MONEY})\s*(?:€|EUR)?\s*(?:[A-C]|8)?\s*$', re.I)
 _END = re.compile(r'^(?:e\*\s*)?(?:total\b|subtotal\b|tot\b|forma de pago|efectivo|cambio|entrega|tarjeta\b|visa\b|mastercard\b|tpv\b|contactless\b|iva\b|base imponible|base cuota|detalle.*impuesto|importe a (?:abonar|abunar))')
-_HEADER = re.compile(r'^(?:descripcion\b|articulos\b|cant(?:idad)?\.?\s+articulo\b|articulo\s+cantidad\s+(?:_?(?:pvp|precio)(?:\s+(?:importe(?:\s+total)?|total))?|importe(?:\s+total)?)\s*$)')
+# The middle label is optional/uninterpreted. Only intact quantity/price/gross
+# labels identify this table; a damaged description word is never corrected.
+_UNIT_TABLE_HEADER = re.compile(r'^(?:unid\.?|cant(?:idad)?\.?)\s+(?:\S+\s+)?(?:precio|pvp)\s+(?:importe|total)(?:\s+€)?\s*$')
+_HEADER = re.compile(r'^(?:descripcion\b|articulos\b|cant(?:idad)?\.?\s+articulo\b|articulo\s+cantidad\s+(?:_?(?:pvp|precio)(?:\s+(?:importe(?:\s+total)?|total))?|importe(?:\s+total)?)\s*$)|' + _UNIT_TABLE_HEADER.pattern)
 _SERVICE = re.compile(r'^(?:dpto|.*codig[o0]|.*codi90|cif\b|n[. ]?i[. ]?f\b|es[b0-9]|calle\b|c/|avd|avda|tlf|t1f|tel\b|ticket\b|vendedor\b|soc[i1][o0]|registr|gracias|n[.ºo ]+document|pvp\b|eur\b|euros\b)')
 # A standalone pack-size suffix, not a purchased quantity or arbitrary prose.
 _PACK_SUFFIX = re.compile(r'^[1-9]\d{0,3}\s*hojas$', re.I)
@@ -148,6 +151,10 @@ def extract_receipt_items(lines, total=None) -> ItemExtraction:
             structural_evidence.append({'source_line':index,'tax_code_tokens':codes})
         metadata = service_kind(text)
         if metadata in ('total','tax','payment','footer'):
+            if metadata == 'footer' and not in_table:
+                following = next((s.strip() for s in source[index + 1:] if s.strip()), '')
+                if _HEADER.search(_normal(following)):
+                    continue  # Pre-table service metadata, not a completed item section.
             flush_pending()
             break
         if metadata == 'reference':
@@ -163,7 +170,7 @@ def extract_receipt_items(lines, total=None) -> ItemExtraction:
             flush_pending()
             in_table = True
             explicit_table = True
-            quantity_first = normalized.startswith('cant')
+            quantity_first = bool(re.match(r'^cant(?:idad)?\.?\s+articulo\b', normalized))
             continue
         if _SERVICE.search(normalized) or re.search(r'\d{1,2}[/-]\d{1,2}[/-]\d{2,4}|\d{2}:\d{2}', text):
             flush_pending()
